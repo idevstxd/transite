@@ -1,0 +1,1125 @@
+<?php
+/**
+ * Frontend Handler
+ * Handles frontend display, shortcodes, and scripts
+ */
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+class WP_Tran_Frontend {
+    
+    /**
+     * Track processed page IDs to prevent duplicate injections
+     */
+    private static $processed_pages = array();
+    
+    /**
+     * Constructor
+     */
+    public function __construct() {
+        // Store instance globally for layout system to access
+        global $wp_tran_frontend_instance;
+        $wp_tran_frontend_instance = $this;
+        add_action('wp_enqueue_scripts', array($this, 'enqueue_scripts'));
+        add_shortcode('wptran_login', array($this, 'login_shortcode'));
+        add_shortcode('wptran_customer_summary', array($this, 'customer_summary_shortcode'));
+        add_shortcode('wptran_customer_profile', array($this, 'customer_profile_shortcode'));
+        add_shortcode('wptran_logout', array($this, 'logout_shortcode'));
+        
+        // Dashboard shortcodes
+        add_shortcode('wptran_account_history', array($this, 'account_history_shortcode'));
+        add_shortcode('wptran_payment', array($this, 'payment_shortcode'));
+        add_shortcode('wptran_documents', array($this, 'documents_shortcode'));
+        add_shortcode('wptran_account_summary', array($this, 'account_summary_shortcode'));
+        add_shortcode('wptran_post_transaction', array($this, 'post_transaction_shortcode'));
+        add_shortcode('wptran_applications', array($this, 'applications_shortcode'));
+        add_shortcode('wptran_update_profile', array($this, 'update_profile_shortcode'));
+        add_shortcode('wptran_save_note', array($this, 'save_note_shortcode'));
+        add_shortcode('wptran_contact_us', array($this, 'contact_us_shortcode'));
+        
+        // Navigation shortcode
+        add_shortcode('wptran_navigation', array($this, 'navigation_shortcode'));
+        
+        // Automatically inject login form on login page
+        add_filter('the_content', array($this, 'maybe_inject_login_form'), 20);
+        
+        // Main dashboard layout system - replaces all shortcode-based injection
+        add_filter('the_content', array($this, 'apply_dashboard_layout'), 5);
+        
+        // Add body class for navigation positioning
+        add_filter('body_class', array($this, 'add_navigation_body_class'));
+    }
+    
+    /**
+     * Add body class when navigation is left-aligned
+     */
+    public function add_navigation_body_class($classes) {
+        // Only on single pages
+        if (!is_page()) {
+            return $classes;
+        }
+        
+        // Only if user is authenticated
+        if (!WP_Tran_Session::is_authenticated()) {
+            return $classes;
+        }
+        
+        // Check if auto-navigation is enabled
+        if (get_option('wptran_auto_navigation', '1') !== '1') {
+            return $classes;
+        }
+        
+        $position = get_option('wptran_navigation_position', 'top');
+        if ($position !== 'left') {
+            return $classes;
+        }
+        
+        // Get all dashboard page IDs
+        $dashboard_page_ids = array(
+            get_option('wptran_dashboard_page_id'),
+            get_option('wptran_account_summary_page_id'),
+            get_option('wptran_account_history_page_id'),
+            get_option('wptran_payment_page_id'),
+            get_option('wptran_post_transaction_page_id'),
+            get_option('wptran_applications_page_id'),
+            get_option('wptran_documents_page_id'),
+            get_option('wptran_update_profile_page_id'),
+            get_option('wptran_save_note_page_id'),
+            get_option('wptran_contact_us_page_id')
+        );
+        $dashboard_page_ids = array_filter($dashboard_page_ids);
+        
+        $current_page_id = get_queried_object_id();
+        
+        // Only add class on dashboard pages
+        if (in_array($current_page_id, $dashboard_page_ids)) {
+            $classes[] = 'wptran-nav-left';
+        }
+        
+        return $classes;
+    }
+    
+    /**
+     * Automatically inject login form on login page if shortcode not present
+     * NOTE: Login is now handled by dashboard page, but keeping this for backward compatibility
+     */
+    public function maybe_inject_login_form($content) {
+        // Only on single pages
+        if (!is_page()) {
+            return $content;
+        }
+        
+        // Check if this is the dashboard page (which now serves as login)
+        $dashboard_page_id = get_option('wptran_dashboard_page_id');
+        if ($dashboard_page_id && get_queried_object_id() == $dashboard_page_id) {
+            // Dashboard page handles login via render_dashboard_content, so skip here
+            return $content;
+        }
+        
+        // Check if this is the old login page (for backward compatibility)
+        $login_page_id = get_option('wptran_login_page_id');
+        if (!$login_page_id || get_queried_object_id() != $login_page_id) {
+            return $content;
+        }
+        
+        // Check if shortcode is already in content
+        if (has_shortcode($content, 'wptran_login')) {
+            return $content;
+        }
+        
+        // Inject login form at the end of content
+        $login_form = $this->login_shortcode(array());
+        return $content . $login_form;
+    }
+    
+    /**
+     * Automatically inject customer summary on protected pages if shortcode not present
+     * NOTE: This is disabled - dashboard pages have their own specific shortcodes
+     */
+    public function maybe_inject_customer_summary($content) {
+        // DISABLED: Dashboard pages have their own specific shortcodes
+        // This was causing duplication with dashboard shortcodes
+        return $content;
+        
+        // Only on single pages
+        if (!is_page()) {
+            return $content;
+        }
+        
+        // Only if user is authenticated
+        if (!WP_Tran_Session::is_authenticated()) {
+            return $content;
+        }
+        
+        // Get all dashboard page IDs to exclude them
+        $dashboard_page_ids = array(
+            get_option('wptran_account_summary_page_id'),
+            get_option('wptran_account_history_page_id'),
+            get_option('wptran_payment_page_id'),
+            get_option('wptran_post_transaction_page_id'),
+            get_option('wptran_applications_page_id'),
+            get_option('wptran_documents_page_id'),
+            get_option('wptran_update_profile_page_id'),
+            get_option('wptran_save_note_page_id'),
+            get_option('wptran_contact_us_page_id')
+        );
+        $dashboard_page_ids = array_filter($dashboard_page_ids); // Remove empty values
+        
+        $current_page_id = get_queried_object_id();
+        
+        // Don't inject on dashboard pages - they have their own shortcodes
+        if (in_array($current_page_id, $dashboard_page_ids)) {
+            return $content;
+        }
+        
+        // Check if this is a protected page
+        $protected_pages = get_option('wptran_protected_pages', array());
+        
+        if (empty($protected_pages) || !in_array($current_page_id, $protected_pages)) {
+            return $content;
+        }
+        
+        // Check if shortcode is already in content
+        if (has_shortcode($content, 'wptran_customer_summary')) {
+            return $content;
+        }
+        
+        // Check if any dashboard shortcode is already present (don't duplicate)
+        $dashboard_shortcodes = array(
+            'wptran_account_summary',
+            'wptran_account_history',
+            'wptran_payment',
+            'wptran_post_transaction',
+            'wptran_applications',
+            'wptran_documents',
+            'wptran_update_profile',
+            'wptran_save_note',
+            'wptran_contact_us'
+        );
+        
+        foreach ($dashboard_shortcodes as $shortcode) {
+            if (has_shortcode($content, $shortcode)) {
+                return $content; // Don't inject if dashboard shortcode is present
+            }
+        }
+        
+        // Inject customer summary at the end of content
+        $summary = $this->customer_summary_shortcode(array());
+        return $content . $summary;
+    }
+    
+    /**
+     * Apply dashboard layout - unified system that replaces shortcode injection
+     */
+    public function apply_dashboard_layout($content) {
+        return WP_Tran_Layout::apply_layout($content);
+    }
+    
+    /**
+     * Render methods for direct HTML output (no shortcodes)
+     */
+    public function render_dashboard_content() {
+        // If not authenticated, show login form instead
+        if (!WP_Tran_Session::is_authenticated()) {
+            return $this->login_shortcode(array());
+        }
+        
+        ob_start();
+        ?>
+        <div class="wptran-dashboard">
+            <div class="wptran-loading"><?php _e('Loading dashboard...', 'wptran'); ?></div>
+            <div class="wptran-dashboard-content" style="display: none;"></div>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+    
+    public function render_account_summary_content() {
+        if (!WP_Tran_Auth::require_auth()) {
+            return '<p>' . __('You must be logged in to view account summary.', 'wptran') . '</p>';
+        }
+        
+        ob_start();
+        ?>
+        <div class="wptran-account-combined">
+            <!-- Account Summary Section -->
+            <div class="wptran-account-summary-section">
+                <div class="wptran-account-summary">
+                    <div class="wptran-loading"><?php _e('Loading account summary...', 'wptran'); ?></div>
+                    <div class="wptran-summary-content" style="display: none;"></div>
+                </div>
+            </div>
+            
+            <!-- Account History Section -->
+            <div class="wptran-account-history-section">
+                <div class="wptran-account-history">
+                    <div class="wptran-loading"><?php _e('Loading account history...', 'wptran'); ?></div>
+                    <div class="wptran-history-content" style="display: none;"></div>
+                </div>
+            </div>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+    
+    public function render_account_history_content() {
+        // Account history removed - redirect to account summary
+        return $this->render_account_summary_content();
+    }
+    
+    public function render_payment_content() {
+        if (!WP_Tran_Auth::require_auth()) {
+            return '<p>' . __('You must be logged in to make a payment.', 'wptran') . '</p>';
+        }
+        
+        ob_start();
+        ?>
+        <div class="wptran-payment">
+            <div class="wptran-loading"><?php _e('Loading payment form...', 'wptran'); ?></div>
+            <div class="wptran-payment-content" style="display: none;"></div>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+    
+    public function render_post_transaction_content() {
+        if (!WP_Tran_Auth::require_auth()) {
+            return '<p>' . __('You must be logged in to request a draw.', 'wptran') . '</p>';
+        }
+        
+        ob_start();
+        ?>
+        <div class="wptran-post-transaction">
+            <div class="wptran-loading"><?php _e('Loading...', 'wptran'); ?></div>
+            <div class="wptran-post-transaction-content" style="display: none;"></div>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+    
+    public function render_applications_content() {
+        if (!WP_Tran_Auth::require_auth()) {
+            return '<p>' . __('You must be logged in to view applications.', 'wptran') . '</p>';
+        }
+        
+        ob_start();
+        ?>
+        <div class="wptran-applications">
+            <div class="wptran-loading"><?php _e('Loading applications...', 'wptran'); ?></div>
+            <div class="wptran-applications-content" style="display: none;"></div>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+    
+    public function render_documents_content() {
+        if (!WP_Tran_Auth::require_auth()) {
+            return '<p>' . __('You must be logged in to view documents.', 'wptran') . '</p>';
+        }
+        
+        // Try to get application number from session or account summary
+        $appl_no = '';
+        $customer_data = WP_Tran_Session::get('customer_data');
+        if ($customer_data) {
+            // Try multiple possible locations
+            if (isset($customer_data['applicationNumber'])) {
+                $appl_no = $customer_data['applicationNumber'];
+            } elseif (isset($customer_data['applNo'])) {
+                $appl_no = $customer_data['applNo'];
+            }
+        }
+        
+        ob_start();
+        ?>
+        <div class="wptran-documents" data-appl-no="<?php echo esc_attr($appl_no); ?>" data-pdf-only="false">
+            <div class="wptran-loading"><?php _e('Loading documents...', 'wptran'); ?></div>
+            <div class="wptran-documents-content" style="display: none;"></div>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+    
+    public function render_update_profile_content() {
+        if (!WP_Tran_Auth::require_auth()) {
+            return '<p>' . __('You must be logged in to update your profile.', 'wptran') . '</p>';
+        }
+        
+        ob_start();
+        ?>
+        <div class="wptran-update-profile">
+            <div class="wptran-loading"><?php _e('Loading profile...', 'wptran'); ?></div>
+            <div class="wptran-profile-content" style="display: none;"></div>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+    
+    public function render_save_note_content() {
+        if (!WP_Tran_Auth::require_auth()) {
+            return '<p>' . __('You must be logged in to save notes.', 'wptran') . '</p>';
+        }
+        
+        ob_start();
+        ?>
+        <div class="wptran-save-note">
+            <div class="wptran-note-content"></div>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+    
+    public function render_contact_us_content() {
+        if (!WP_Tran_Auth::require_auth()) {
+            return '<p>' . __('You must be logged in to contact support.', 'wptran') . '</p>';
+        }
+        
+        ob_start();
+        ?>
+        <div class="wptran-contact-us">
+            <div class="wptran-contact-content"></div>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+    
+    /**
+     * Render eSignature content
+     */
+    public function render_esignature_content() {
+        if (!WP_Tran_Auth::require_auth()) {
+            return '<p>' . __('You must be logged in to sign documents.', 'wptran') . '</p>';
+        }
+        
+        ob_start();
+        ?>
+        <div class="wptran-esignature">
+            <div class="wptran-esignature-content">
+                <div class="wptran-loading"><?php _e('Loading...', 'wptran'); ?></div>
+            </div>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+    
+    /**
+     * OLD METHOD - Kept for backward compatibility but replaced by apply_dashboard_layout
+     * @deprecated
+     */
+    public function maybe_inject_navigation($content) {
+        // Only on single pages
+        if (!is_page()) {
+            return $content;
+        }
+        
+        // Only if user is authenticated
+        if (!WP_Tran_Session::is_authenticated()) {
+            return $content;
+        }
+        
+        // Check if auto-navigation is enabled
+        if (get_option('wptran_auto_navigation', '1') !== '1') {
+            return $content;
+        }
+        
+        $current_page_id = get_queried_object_id();
+        
+        // Get all dashboard page IDs
+        $dashboard_page_ids = array(
+            get_option('wptran_account_summary_page_id'),
+            get_option('wptran_account_history_page_id'),
+            get_option('wptran_payment_page_id'),
+            get_option('wptran_post_transaction_page_id'),
+            get_option('wptran_applications_page_id'),
+            get_option('wptran_documents_page_id'),
+            get_option('wptran_update_profile_page_id'),
+            get_option('wptran_save_note_page_id'),
+            get_option('wptran_contact_us_page_id')
+        );
+        $dashboard_page_ids = array_filter($dashboard_page_ids); // Remove empty values
+        
+        // Only inject on dashboard pages
+        if (!in_array($current_page_id, $dashboard_page_ids)) {
+            return $content;
+        }
+        
+        // Check if navigation shortcode is already in content
+        global $post;
+        $raw_content = '';
+        if ($post && isset($post->post_content)) {
+            $raw_content = $post->post_content;
+        }
+        
+        // If navigation shortcode is already present, don't inject
+        if (stripos($raw_content, '[wptran_navigation]') !== false || has_shortcode($raw_content, 'wptran_navigation')) {
+            return $content;
+        }
+        
+        // Inject navigation at the beginning
+        $navigation = $this->navigation_shortcode(array());
+        $position = get_option('wptran_navigation_position', 'top');
+        
+        // If left position, wrap content in a container
+        // The wrapper will be positioned via CSS using body class
+        if ($position === 'left') {
+            return '<div class="wptran-page-wrapper">' . $navigation . '<div class="wptran-page-content">' . $content . '</div></div>';
+        } else {
+            // Top position - just prepend navigation
+            return $navigation . $content;
+        }
+    }
+    
+    /**
+     * Automatically inject dashboard content on their respective pages
+     * Only injects if shortcode is not already present in page content
+     */
+    public function maybe_inject_dashboard_shortcodes($content) {
+        // Only on single pages
+        if (!is_page()) {
+            return $content;
+        }
+        
+        // Only if user is authenticated
+        if (!WP_Tran_Session::is_authenticated()) {
+            return $content;
+        }
+        
+        $current_page_id = get_queried_object_id();
+        
+        // Prevent processing the same page multiple times
+        if (in_array($current_page_id, self::$processed_pages)) {
+            return $content;
+        }
+        
+        // Get the raw post content to check if shortcode is already present
+        global $post;
+        $raw_content = '';
+        if ($post && isset($post->post_content)) {
+            $raw_content = $post->post_content;
+        }
+        
+        // Mark this page as processed
+        self::$processed_pages[] = $current_page_id;
+        
+        // Account History Page
+        $account_history_page_id = get_option('wptran_account_history_page_id');
+        if ($account_history_page_id && $current_page_id == $account_history_page_id) {
+            // Only inject if shortcode is not in raw content
+            if (stripos($raw_content, '[wptran_account_history]') === false && !has_shortcode($raw_content, 'wptran_account_history')) {
+                $content .= $this->account_history_shortcode(array());
+            }
+        }
+        
+        // Payment Page
+        $payment_page_id = get_option('wptran_payment_page_id');
+        if ($payment_page_id && $current_page_id == $payment_page_id) {
+            // Only inject if shortcode is not in raw content
+            if (stripos($raw_content, '[wptran_payment]') === false && !has_shortcode($raw_content, 'wptran_payment')) {
+                $content .= $this->payment_shortcode(array());
+            }
+        }
+        
+        // Documents Page
+        $documents_page_id = get_option('wptran_documents_page_id');
+        if ($documents_page_id && $current_page_id == $documents_page_id) {
+            // Only inject if shortcode is not in raw content
+            if (stripos($raw_content, '[wptran_documents]') === false && !has_shortcode($raw_content, 'wptran_documents')) {
+                $content .= $this->documents_shortcode(array());
+            }
+        }
+        
+        // Account Summary Page
+        $account_summary_page_id = get_option('wptran_account_summary_page_id');
+        if ($account_summary_page_id && $current_page_id == $account_summary_page_id) {
+            // Only inject if shortcode is not in raw content
+            if (stripos($raw_content, '[wptran_account_summary]') === false && !has_shortcode($raw_content, 'wptran_account_summary')) {
+                $content .= $this->account_summary_shortcode(array());
+            }
+        }
+        
+        // Post Transaction Page
+        $post_transaction_page_id = get_option('wptran_post_transaction_page_id');
+        if ($post_transaction_page_id && $current_page_id == $post_transaction_page_id) {
+            // Only inject if shortcode is not in raw content
+            if (stripos($raw_content, '[wptran_post_transaction]') === false && !has_shortcode($raw_content, 'wptran_post_transaction')) {
+                $content .= $this->post_transaction_shortcode(array());
+            }
+        }
+        
+        // Applications Page
+        $applications_page_id = get_option('wptran_applications_page_id');
+        if ($applications_page_id && $current_page_id == $applications_page_id) {
+            // Only inject if shortcode is not in raw content
+            if (stripos($raw_content, '[wptran_applications]') === false && !has_shortcode($raw_content, 'wptran_applications')) {
+                $content .= $this->applications_shortcode(array());
+            }
+        }
+        
+        // Update Profile Page
+        $update_profile_page_id = get_option('wptran_update_profile_page_id');
+        if ($update_profile_page_id && $current_page_id == $update_profile_page_id) {
+            // Only inject if shortcode is not in raw content
+            if (stripos($raw_content, '[wptran_update_profile]') === false && !has_shortcode($raw_content, 'wptran_update_profile')) {
+                $content .= $this->update_profile_shortcode(array());
+            }
+        }
+        
+        // Save Note Page
+        $save_note_page_id = get_option('wptran_save_note_page_id');
+        if ($save_note_page_id && $current_page_id == $save_note_page_id) {
+            // Only inject if shortcode is not in raw content
+            if (stripos($raw_content, '[wptran_save_note]') === false && !has_shortcode($raw_content, 'wptran_save_note')) {
+                $content .= $this->save_note_shortcode(array());
+            }
+        }
+        
+        // Contact Us Page
+        $contact_us_page_id = get_option('wptran_contact_us_page_id');
+        if ($contact_us_page_id && $current_page_id == $contact_us_page_id) {
+            // Only inject if shortcode is not in raw content
+            if (stripos($raw_content, '[wptran_contact_us]') === false && !has_shortcode($raw_content, 'wptran_contact_us')) {
+                $content .= $this->contact_us_shortcode(array());
+            }
+        }
+        
+        return $content;
+    }
+    
+    /**
+     * Enqueue scripts and styles
+     */
+    public function enqueue_scripts() {
+        wp_enqueue_script(
+            'wptran-frontend',
+            WPTRAN_PLUGIN_URL . 'assets/js/frontend.js',
+            array('jquery'),
+            WPTRAN_VERSION,
+            true
+        );
+        
+        wp_enqueue_style(
+            'wptran-frontend',
+            WPTRAN_PLUGIN_URL . 'assets/css/frontend.css',
+            array(),
+            WPTRAN_VERSION
+        );
+        
+        // Add inline CSS for portal max-width
+        $portal_max_width = get_option('wptran_portal_max_width', '1400px');
+        if (!empty($portal_max_width)) {
+            $custom_css = '.wptran-dashboard { max-width: ' . esc_attr($portal_max_width) . '; }';
+            wp_add_inline_style('wptran-frontend', $custom_css);
+        }
+        
+        // Localize script
+        // Get page URLs from routes
+        $page_urls = array(
+            'dashboard' => WP_Tran_Routes::get_route_url('dashboard'),
+            'account_summary' => WP_Tran_Routes::get_route_url('account_summary'),
+            'payment' => WP_Tran_Routes::get_route_url('payment'),
+            'post_transaction' => WP_Tran_Routes::get_route_url('post_transaction'),
+            'applications' => WP_Tran_Routes::get_route_url('applications'),
+            'documents' => WP_Tran_Routes::get_route_url('documents'),
+            'update_profile' => WP_Tran_Routes::get_route_url('update_profile'),
+            'save_note' => WP_Tran_Routes::get_route_url('save_note'),
+            'contact_us' => WP_Tran_Routes::get_route_url('contact_us'),
+            'esignature' => WP_Tran_Routes::get_route_url('esignature')
+        );
+        
+        wp_localize_script('wptran-frontend', 'wptran', array(
+            'ajax_url' => admin_url('admin-ajax.php'),
+            'nonce' => wp_create_nonce('wptran_nonce'),
+            'is_authenticated' => WP_Tran_Session::is_authenticated(),
+            'contact_info' => array(
+                'phone' => get_option('wptran_contact_phone', ''),
+                'email' => get_option('wptran_contact_email', ''),
+                'address' => get_option('wptran_contact_address', '')
+            ),
+            'strings' => array(
+                'login_success' => __('Login successful!', 'wptran'),
+                'login_error' => __('Login failed. Please try again.', 'wptran'),
+                'logout_success' => __('Logged out successfully.', 'wptran'),
+                'loading' => __('Loading...', 'wptran'),
+                'error' => __('An error occurred.', 'wptran')
+            ),
+            'page_urls' => $page_urls
+        ));
+    }
+    
+    /**
+     * Login shortcode
+     */
+    public function login_shortcode($atts) {
+        // If already logged in, show logout option
+        if (WP_Tran_Session::is_authenticated()) {
+            $customer_data = WP_Tran_Session::get_customer_data();
+            $customer_name = isset($customer_data['name']) ? $customer_data['name'] : __('Customer', 'wptran');
+            
+            ob_start();
+            ?>
+            <div class="wptran-login-form wptran-already-logged-in">
+                <p><?php printf(__('You are logged in as %s.', 'wptran'), esc_html($customer_name)); ?></p>
+                <button type="button" class="wptran-logout-btn"><?php _e('Logout', 'wptran'); ?></button>
+            </div>
+            <?php
+            return ob_get_clean();
+        }
+        
+        ob_start();
+        ?>
+        <div class="wptran-login-form">
+            <form id="wptran-login-form">
+                <div class="wptran-form-group">
+                    <label for="wptran-email"><?php _e('Email', 'wptran'); ?></label>
+                    <input type="email" id="wptran-email" name="email" required>
+                </div>
+                
+                <div class="wptran-form-group">
+                    <label for="wptran-password"><?php _e('Password', 'wptran'); ?></label>
+                    <input type="password" id="wptran-password" name="password" required>
+                </div>
+                
+                <div class="wptran-form-group">
+                    <button type="submit" class="wptran-submit-btn"><?php _e('Login', 'wptran'); ?></button>
+                </div>
+                
+                <div class="wptran-message"></div>
+            </form>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+    
+    /**
+     * Customer summary shortcode
+     */
+    public function customer_summary_shortcode($atts) {
+        if (!WP_Tran_Auth::require_auth()) {
+            return '<p>' . __('You must be logged in to view this content.', 'wptran') . '</p>';
+        }
+        
+        ob_start();
+        ?>
+        <div class="wptran-customer-summary">
+            <div class="wptran-loading"><?php _e('Loading customer summary...', 'wptran'); ?></div>
+            <div class="wptran-summary-content" style="display: none;"></div>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+    
+    /**
+     * Customer profile shortcode
+     */
+    public function customer_profile_shortcode($atts) {
+        if (!WP_Tran_Auth::require_auth()) {
+            return '<p>' . __('You must be logged in to view this content.', 'wptran') . '</p>';
+        }
+        
+        $customer_data = WP_Tran_Session::get_customer_data();
+        
+        ob_start();
+        ?>
+        <div class="wptran-customer-profile">
+            <form id="wptran-profile-form">
+                <div class="wptran-form-group">
+                    <label for="wptran-first-name"><?php _e('First Name', 'wptran'); ?></label>
+                    <input type="text" id="wptran-first-name" name="firstName" 
+                           value="<?php echo isset($customer_data['firstName']) ? esc_attr($customer_data['firstName']) : ''; ?>">
+                </div>
+                
+                <div class="wptran-form-group">
+                    <label for="wptran-last-name"><?php _e('Last Name', 'wptran'); ?></label>
+                    <input type="text" id="wptran-last-name" name="lastName" 
+                           value="<?php echo isset($customer_data['lastName']) ? esc_attr($customer_data['lastName']) : ''; ?>">
+                </div>
+                
+                <div class="wptran-form-group">
+                    <label for="wptran-phone"><?php _e('Phone', 'wptran'); ?></label>
+                    <input type="tel" id="wptran-phone" name="phone" 
+                           value="<?php echo isset($customer_data['phone']) ? esc_attr($customer_data['phone']) : ''; ?>">
+                </div>
+                
+                <div class="wptran-form-group">
+                    <label for="wptran-address"><?php _e('Address', 'wptran'); ?></label>
+                    <input type="text" id="wptran-address" name="address" 
+                           value="<?php echo isset($customer_data['address']) ? esc_attr($customer_data['address']) : ''; ?>">
+                </div>
+                
+                <div class="wptran-form-group">
+                    <label for="wptran-city"><?php _e('City', 'wptran'); ?></label>
+                    <input type="text" id="wptran-city" name="city" 
+                           value="<?php echo isset($customer_data['city']) ? esc_attr($customer_data['city']) : ''; ?>">
+                </div>
+                
+                <div class="wptran-form-group">
+                    <label for="wptran-state"><?php _e('State', 'wptran'); ?></label>
+                    <input type="text" id="wptran-state" name="state" 
+                           value="<?php echo isset($customer_data['state']) ? esc_attr($customer_data['state']) : ''; ?>">
+                </div>
+                
+                <div class="wptran-form-group">
+                    <label for="wptran-zip"><?php _e('Zip Code', 'wptran'); ?></label>
+                    <input type="text" id="wptran-zip" name="zipCode" 
+                           value="<?php echo isset($customer_data['zipCode']) ? esc_attr($customer_data['zipCode']) : ''; ?>">
+                </div>
+                
+                <div class="wptran-form-group">
+                    <label for="wptran-country"><?php _e('Country', 'wptran'); ?></label>
+                    <input type="text" id="wptran-country" name="country" 
+                           value="<?php echo isset($customer_data['country']) ? esc_attr($customer_data['country']) : ''; ?>">
+                </div>
+                
+                <div class="wptran-form-group">
+                    <button type="submit" class="wptran-submit-btn"><?php _e('Update Profile', 'wptran'); ?></button>
+                </div>
+                
+                <div class="wptran-message"></div>
+            </form>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+    
+    /**
+     * Logout shortcode
+     */
+    public function logout_shortcode($atts) {
+        if (!WP_Tran_Session::is_authenticated()) {
+            return '<p>' . __('You are not logged in.', 'wptran') . '</p>';
+        }
+        
+        ob_start();
+        ?>
+        <div class="wptran-logout">
+            <button type="button" class="wptran-logout-btn"><?php _e('Logout', 'wptran'); ?></button>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+    
+    /**
+     * Account history shortcode
+     */
+    public function account_history_shortcode($atts) {
+        if (!WP_Tran_Auth::require_auth()) {
+            return '<p>' . __('You must be logged in to view account history.', 'wptran') . '</p>';
+        }
+        
+        $atts = shortcode_atts(array(
+            'include_loan_history' => 'true',
+            'include_payment_history' => 'true'
+        ), $atts);
+        
+        $atts = shortcode_atts(array(
+            'show_title' => 'false'
+        ), $atts);
+        
+        ob_start();
+        ?>
+        <div class="wptran-account-history">
+            <?php if ($atts['show_title'] === 'true') : ?>
+                <h3><?php _e('Account History', 'wptran'); ?></h3>
+            <?php endif; ?>
+            <div class="wptran-loading"><?php _e('Loading account history...', 'wptran'); ?></div>
+            <div class="wptran-history-content" style="display: none;"></div>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+    
+    /**
+     * Payment shortcode
+     */
+    public function payment_shortcode($atts) {
+        if (!WP_Tran_Auth::require_auth()) {
+            return '<p>' . __('You must be logged in to make a payment.', 'wptran') . '</p>';
+        }
+        
+        $atts = shortcode_atts(array(
+            'show_title' => 'false'
+        ), $atts);
+        
+        ob_start();
+        ?>
+        <div class="wptran-payment">
+            <?php if ($atts['show_title'] === 'true') : ?>
+                <h3><?php _e('Make a Payment', 'wptran'); ?></h3>
+            <?php endif; ?>
+            <div class="wptran-loading"><?php _e('Loading payment information...', 'wptran'); ?></div>
+            <div class="wptran-payment-content" style="display: none;"></div>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+    
+    /**
+     * Documents shortcode
+     */
+    public function documents_shortcode($atts) {
+        if (!WP_Tran_Auth::require_auth()) {
+            return '<p>' . __('You must be logged in to view documents.', 'wptran') . '</p>';
+        }
+        
+        $atts = shortcode_atts(array(
+            'appl_no' => '',
+            'pdf_only' => 'false',
+            'show_title' => 'false'
+        ), $atts);
+        
+        ob_start();
+        ?>
+        <div class="wptran-documents" data-appl-no="<?php echo esc_attr($atts['appl_no']); ?>" data-pdf-only="<?php echo esc_attr($atts['pdf_only']); ?>">
+            <?php if ($atts['show_title'] === 'true') : ?>
+                <h3><?php _e('Documents & Statements', 'wptran'); ?></h3>
+            <?php endif; ?>
+            <div class="wptran-loading"><?php _e('Loading documents...', 'wptran'); ?></div>
+            <div class="wptran-documents-content" style="display: none;"></div>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+    
+    /**
+     * Account Summary shortcode
+     */
+    public function account_summary_shortcode($atts) {
+        if (!WP_Tran_Auth::require_auth()) {
+            return '<p>' . __('You must be logged in to view account summary.', 'wptran') . '</p>';
+        }
+        
+        $atts = shortcode_atts(array(
+            'show_title' => 'false' // Allow title to be shown if needed
+        ), $atts);
+        
+        ob_start();
+        ?>
+        <div class="wptran-account-summary">
+            <?php if ($atts['show_title'] === 'true') : ?>
+                <h3><?php _e('My Account', 'wptran'); ?></h3>
+            <?php endif; ?>
+            <div class="wptran-loading"><?php _e('Loading account summary...', 'wptran'); ?></div>
+            <div class="wptran-summary-content" style="display: none;"></div>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+    
+    /**
+     * Post Transaction (Request Draw) shortcode
+     */
+    public function post_transaction_shortcode($atts) {
+        if (!WP_Tran_Auth::require_auth()) {
+            return '<p>' . __('You must be logged in to request a draw.', 'wptran') . '</p>';
+        }
+        
+        $atts = shortcode_atts(array(
+            'show_title' => 'false'
+        ), $atts);
+        
+        ob_start();
+        ?>
+        <div class="wptran-post-transaction">
+            <?php if ($atts['show_title'] === 'true') : ?>
+                <h3><?php _e('Request Draw', 'wptran'); ?></h3>
+            <?php endif; ?>
+            <div class="wptran-loading"><?php _e('Loading...', 'wptran'); ?></div>
+            <div class="wptran-post-transaction-content" style="display: none;"></div>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+    
+    /**
+     * Applications shortcode
+     */
+    public function applications_shortcode($atts) {
+        if (!WP_Tran_Auth::require_auth()) {
+            return '<p>' . __('You must be logged in to view applications.', 'wptran') . '</p>';
+        }
+        
+        $atts = shortcode_atts(array(
+            'show_title' => 'false'
+        ), $atts);
+        
+        ob_start();
+        ?>
+        <div class="wptran-applications">
+            <?php if ($atts['show_title'] === 'true') : ?>
+                <h3><?php _e('My Applications', 'wptran'); ?></h3>
+            <?php endif; ?>
+            <div class="wptran-loading"><?php _e('Loading applications...', 'wptran'); ?></div>
+            <div class="wptran-applications-content" style="display: none;"></div>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+    
+    /**
+     * Update Profile shortcode
+     */
+    public function update_profile_shortcode($atts) {
+        if (!WP_Tran_Auth::require_auth()) {
+            return '<p>' . __('You must be logged in to update your profile.', 'wptran') . '</p>';
+        }
+        
+        $atts = shortcode_atts(array(
+            'show_title' => 'false'
+        ), $atts);
+        
+        ob_start();
+        ?>
+        <div class="wptran-update-profile">
+            <?php if ($atts['show_title'] === 'true') : ?>
+                <h3><?php _e('My Profile', 'wptran'); ?></h3>
+            <?php endif; ?>
+            <div class="wptran-loading"><?php _e('Loading profile...', 'wptran'); ?></div>
+            <div class="wptran-profile-content" style="display: none;"></div>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+    
+    /**
+     * Save Note shortcode
+     */
+    public function save_note_shortcode($atts) {
+        if (!WP_Tran_Auth::require_auth()) {
+            return '<p>' . __('You must be logged in to save notes.', 'wptran') . '</p>';
+        }
+        
+        $atts = shortcode_atts(array(
+            'show_title' => 'false'
+        ), $atts);
+        
+        ob_start();
+        ?>
+        <div class="wptran-save-note">
+            <?php if ($atts['show_title'] === 'true') : ?>
+                <h3><?php _e('Notes', 'wptran'); ?></h3>
+            <?php endif; ?>
+            <div class="wptran-note-content"></div>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+    
+    /**
+     * Contact Us shortcode
+     */
+    public function contact_us_shortcode($atts) {
+        if (!WP_Tran_Auth::require_auth()) {
+            return '<p>' . __('You must be logged in to contact support.', 'wptran') . '</p>';
+        }
+        
+        $atts = shortcode_atts(array(
+            'show_title' => 'false'
+        ), $atts);
+        
+        ob_start();
+        ?>
+        <div class="wptran-contact-us">
+            <?php if ($atts['show_title'] === 'true') : ?>
+                <h3><?php _e('Contact Support', 'wptran'); ?></h3>
+            <?php endif; ?>
+            <div class="wptran-contact-content"></div>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+    
+    /**
+     * Navigation shortcode - displays dashboard menu
+     */
+    public function navigation_shortcode($atts) {
+        if (!WP_Tran_Session::is_authenticated()) {
+            return ''; // Don't show navigation if not logged in
+        }
+        
+        // Get settings from admin, allow shortcode to override
+        $default_position = get_option('wptran_navigation_position', 'top');
+        $default_show_logout = get_option('wptran_navigation_show_logout', '1') === '1' ? 'true' : 'false';
+        
+        $atts = shortcode_atts(array(
+            'position' => $default_position, // 'top' or 'left'
+            'show_logout' => $default_show_logout
+        ), $atts);
+        
+        // Get all dashboard pages
+        $dashboard_pages = array(
+            'account_summary' => array(
+                'page_id' => get_option('wptran_account_summary_page_id'),
+                'label' => __('My Account', 'wptran')
+            ),
+            'account_history' => array(
+                'page_id' => get_option('wptran_account_history_page_id'),
+                'label' => __('Account History', 'wptran')
+            ),
+            'payment' => array(
+                'page_id' => get_option('wptran_payment_page_id'),
+                'label' => __('Make Payment', 'wptran')
+            ),
+            'post_transaction' => array(
+                'page_id' => get_option('wptran_post_transaction_page_id'),
+                'label' => __('Request Draw', 'wptran')
+            ),
+            'applications' => array(
+                'page_id' => get_option('wptran_applications_page_id'),
+                'label' => __('My Applications', 'wptran')
+            ),
+            'documents' => array(
+                'page_id' => get_option('wptran_documents_page_id'),
+                'label' => __('Documents', 'wptran')
+            ),
+            'update_profile' => array(
+                'page_id' => get_option('wptran_update_profile_page_id'),
+                'label' => __('My Profile', 'wptran')
+            ),
+            'save_note' => array(
+                'page_id' => get_option('wptran_save_note_page_id'),
+                'label' => __('Notes', 'wptran')
+            ),
+            'contact_us' => array(
+                'page_id' => get_option('wptran_contact_us_page_id'),
+                'label' => __('Contact Support', 'wptran')
+            )
+        );
+        
+        // Filter out pages that don't exist
+        $dashboard_pages = array_filter($dashboard_pages, function($page) {
+            return !empty($page['page_id']);
+        });
+        
+        $current_page_id = get_queried_object_id();
+        $position = $atts['position']; // 'top' or 'left'
+        
+        ob_start();
+        ?>
+        <nav class="wptran-navigation wptran-navigation-<?php echo esc_attr($position); ?>">
+            <ul class="wptran-nav-menu">
+                <?php foreach ($dashboard_pages as $key => $page) : 
+                    $page_url = get_permalink($page['page_id']);
+                    $is_active = ($current_page_id == $page['page_id']);
+                ?>
+                    <li class="wptran-nav-item <?php echo $is_active ? 'wptran-active' : ''; ?>">
+                        <a href="<?php echo esc_url($page_url); ?>" class="wptran-nav-link">
+                            <?php echo esc_html($page['label']); ?>
+                        </a>
+                    </li>
+                <?php endforeach; ?>
+                
+                <?php if ($atts['show_logout'] === 'true') : ?>
+                    <li class="wptran-nav-item wptran-nav-logout">
+                        <a href="#" class="wptran-nav-link wptran-logout-btn">
+                            <?php _e('Logout', 'wptran'); ?>
+                        </a>
+                    </li>
+                <?php endif; ?>
+            </ul>
+        </nav>
+        <?php
+        return ob_get_clean();
+    }
+}
+

@@ -1,0 +1,1406 @@
+/**
+ * Frontend Styles
+ */
+
+.wptran-login-form {
+    max-width: 400px;
+    margin: 20px auto;
+    padding: 20px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    background: #fff;
+}
+
+.wptran-form-group {
+    margin-bottom: 15px;
+}
+
+.wptran-form-group label {
+    display: block;
+    margin-bottom: 5px;
+    font-weight: bold;
+}
+
+.wptran-form-group input[type="text"],
+.wptran-form-group input[type="email"],
+.wptran-form-group input[type="password"],
+.wptran-form-group input[type="tel"],
+.wptran-form-group select,
+.wptran-form-group textarea {
+    width: 100%;
+    padding: 8px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    box-sizing: border-box;
+}
+
+.wptran-submit-btn,
+.wptran-logout-btn {
+    background: var(--wp--preset--color--accent, #0073aa);
+    color: #fff;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.wptran-submit-btn:hover,
+.wptran-logout-btn:hover {
+    background: var(--wp--preset--color--accent, #0073aa);
+    opacity: 0.85;
+}
+
+.wptran-submit-btn:disabled,
+.wptran-logout-btn:disabled {
+    background: #ccc;
+    cursor: not-allowed;
+}
+
+.wptran-message {
+    margin-top: 15px;
+    padding: 10px;
+    border-radius: 4px;
+}
+
+.wptran-message.wptran-success {
+    background: #d4edda;
+    color: #155724;
+    border: 1px solid #c3e6cb;
+}
+
+.wptran-message.wptran-error {
+    background: #f8d7da;
+    color: #721c24;
+    border: 1px solid #f5c6cb;
+}
+
+.wptran-already-logged-in {
+    text-align: center;
+}
+
+.wptran-customer-summary,
+.wptran-customer-profile {
+    max-width: 600px;
+    margin: 20px auto;
+    padding: 20px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    background: #fff;
+}
+
+.wptran-loading {
+    text-align: center;
+    padding: 20px;
+    color: #666;
+}
+
+.wptran-summary-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid;
+    border-bottom-color: var(--wp--preset--color--accent, #0073aa);
+}
+
+.wptran-summary-title {
+    margin: 0;
+    color: #333;
+}
+
+.wptran-section-header {
+    grid-column: 1 / -1;
+    font-size: 18px;
+    font-weight: bold;
+    color: var(--wp--preset--color--accent, #0073aa);
+    margin-top: 20px;
+    margin-bottom: 10px;
+    padding-bottom: 5px;
+    border-bottom: 1px solid #ddd;
+}
+
+.wptran-section-header:first-of-type {
+    margin-top: 0;
+}
+
+.wptran-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 15px;
+    margin-top: 20px;
+}
+
+.wptran-summary-item {
+    display: flex;
+    flex-direction: column;
+    padding: 12px;
+    background: #f9f9f9;
+    border-radius: 4px;
+    border-left: 3px solid;
+    border-left-color: var(--wp--preset--color--accent, #0073aa);
+}
+
+.wptran-summary-label {
+    font-weight: bold;
+    color: #555;
+    margin-bottom: 5px;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.wptran-summary-value {
+    color: #333;
+    font-size: 15px;
+    word-break: break-word;
+}
+
+.wptran-summary-input {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 15px;
+    color: #333;
+    background: #fff;
+    box-sizing: border-box;
+    transition: border-color 0.3s ease;
+}
+
+.wptran-summary-input:focus {
+    outline: none;
+    border-color: var(--wp--preset--color--accent, #0073aa);
+    box-shadow: 0 0 0 2px rgba(0, 115, 170, 0.1);
+}
+
+.wptran-editable-field {
+    background: #fff;
+    border-left-color: #28a745;
+}
+
+.wptran-readonly-field {
+    background: #f5f5f5;
+    border-left-color: var(--wp--preset--color--accent, #0073aa);
+}
+
+.wptran-readonly-field .wptran-summary-value {
+    color: #666;
+    font-style: italic;
+}
+
+.wptran-form-actions {
+    margin-top: 25px;
+    padding-top: 20px;
+    border-top: 1px solid #ddd;
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
+.wptran-save-btn {
+    min-width: 150px;
+}
+
+.wptran-save-message {
+    font-size: 14px;
+    padding: 8px 12px;
+    border-radius: 4px;
+    display: inline-block;
+}
+
+.wptran-save-message.wptran-success {
+    background: #d4edda;
+    color: #155724;
+    border: 1px solid #c3e6cb;
+}
+
+.wptran-save-message.wptran-error {
+    background: #f8d7da;
+    color: #721c24;
+    border: 1px solid #f5c6cb;
+}
+
+.wptran-account-form {
+    width: 100%;
+}
+
+.wptran-summary-details p {
+    margin: 10px 0;
+    padding: 8px;
+    background: #f9f9f9;
+    border-left: 3px solid;
+    border-left-color: var(--wp--preset--color--accent, #0073aa);
+}
+
+.wptran-error-message {
+    padding: 20px;
+    background: #fff5f5;
+    border-left: 4px solid #dc3545;
+    border-radius: 4px;
+    margin: 20px 0;
+}
+
+.wptran-error-message p {
+    margin: 10px 0;
+}
+
+.wptran-error-message p:first-child {
+    margin-top: 0;
+}
+
+.wptran-error-message p:last-child {
+    margin-bottom: 0;
+}
+
+.wptran-error-message strong {
+    color: #721c24;
+    font-size: 18px;
+}
+
+.wptran-error-message ul {
+    margin: 10px 0 10px 20px;
+    padding: 0;
+}
+
+.wptran-error-message li {
+    margin: 5px 0;
+}
+
+.wptran-logout {
+    text-align: center;
+    margin: 20px 0;
+}
+
+/* Navigation Styles */
+.wptran-page-wrapper {
+    display: flex;
+    align-items: flex-start;
+    gap: 20px;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.wptran-navigation {
+    flex-shrink: 0;
+}
+
+.wptran-navigation-top {
+    width: 100%;
+    margin-bottom: 20px;
+}
+
+.wptran-navigation-left {
+    width: 200px;
+}
+
+.wptran-page-content {
+    flex: 1 1 auto;
+    min-width: 0; /* Prevents flex item from overflowing */
+    width: auto;
+    max-width: 100%;
+    box-sizing: border-box;
+    flex-shrink: 1;
+}
+
+/* When navigation is left, restructure the page layout */
+body.wptran-nav-left .site-content,
+body.wptran-nav-left main,
+body.wptran-nav-left article,
+body.wptran-nav-left .entry-content,
+body.wptran-nav-left .content-area,
+body.wptran-nav-left #content {
+    display: flex;
+    flex-direction: column;
+}
+
+/* CRITICAL: On documents page, prevent ANY layout shifts */
+body.wptran-nav-left:has(.wptran-documents) .site-content,
+body.wptran-nav-left:has(.wptran-documents) main,
+body.wptran-nav-left:has(.wptran-documents) article,
+body.wptran-nav-left:has(.wptran-documents) .entry-content,
+body.wptran-nav-left:has(.wptran-documents) .content-area,
+body.wptran-nav-left:has(.wptran-documents) #content {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    flex-shrink: 0 !important;
+}
+
+/* Ensure the wrapper is inside the content area and takes full width */
+body.wptran-nav-left .wptran-page-wrapper {
+    width: 100%;
+    max-width: 100%;
+    margin-top: 0;
+    margin-bottom: 0;
+    display: flex;
+    align-items: flex-start;
+    gap: 20px;
+    box-sizing: border-box;
+}
+
+/* Ensure navigation stays on left */
+body.wptran-nav-left .wptran-navigation-left {
+    position: relative;
+    top: 0;
+    left: 0;
+    width: 200px;
+    flex-shrink: 0;
+}
+
+/* Ensure content area takes remaining space */
+body.wptran-nav-left .wptran-page-content {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+/* CRITICAL: On documents page, prevent ANY width changes - use viewport-based approach */
+body.wptran-nav-left:has(.wptran-documents) {
+    overflow-x: hidden !important;
+}
+
+body.wptran-nav-left .wptran-page-wrapper:has(.wptran-documents) {
+    width: 100% !important;
+    max-width: 100% !important;
+    flex-shrink: 0 !important;
+    min-width: 0 !important;
+}
+
+body.wptran-nav-left .wptran-page-content:has(.wptran-documents) {
+    flex: 1 1 auto !important;
+    flex-shrink: 1 !important;
+    flex-grow: 1 !important;
+    min-width: 0 !important;
+    width: auto !important;
+    max-width: 100% !important;
+}
+
+/* Fallback for browsers without :has() support */
+body.wptran-nav-left .wptran-page-content .wptran-documents {
+    flex-shrink: 0;
+}
+
+/* Hide page title if it's outside the wrapper (will be moved by JS) */
+body.wptran-nav-left .site-main > .entry-header:not(.wptran-moved),
+body.wptran-nav-left .site-main > .page-header:not(.wptran-moved),
+body.wptran-nav-left main > header:not(.wptran-moved) {
+    display: none;
+}
+
+/* Show title when it's inside the content area */
+body.wptran-nav-left .wptran-page-content .entry-header,
+body.wptran-nav-left .wptran-page-content .page-header,
+body.wptran-nav-left .wptran-page-content header,
+body.wptran-nav-left .wptran-page-content h1 {
+    display: block;
+    margin-top: 0;
+}
+
+.wptran-nav-menu {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.wptran-navigation-top .wptran-nav-menu {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px;
+}
+
+.wptran-navigation-left .wptran-nav-menu {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.wptran-nav-item {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.wptran-nav-link {
+    display: block;
+    text-decoration: none;
+    color: #333;
+    padding: 8px 12px;
+}
+
+.wptran-nav-link:hover {
+    color: var(--wp--preset--color--accent, #0073aa);
+}
+
+.wptran-nav-item.wptran-active .wptran-nav-link {
+    font-weight: bold;
+    color: var(--wp--preset--color--accent, #0073aa);
+}
+
+.wptran-nav-link.wptran-logout-btn {
+    cursor: pointer;
+    background: transparent !important;
+    color: inherit;
+}
+
+.wptran-nav-link.wptran-logout-btn:hover {
+    background: transparent !important;
+    opacity: 1;
+}
+
+/* Documents and Notes page styling */
+.wptran-documents,
+.wptran-save-note,
+.wptran-account-combined {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    flex-shrink: 0;
+    min-width: 0;
+    contain: layout style;
+    overflow: hidden;
+}
+
+/* Override any theme constraints on documents container */
+.wptran-documents * {
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+    word-break: break-word !important;
+}
+
+/* CRITICAL: Prevent ANY element in documents from causing width issues */
+.wptran-documents *,
+.wptran-documents-content *,
+.wptran-documents-list *,
+.wptran-documents-list-items * {
+    max-width: 100% !important;
+    overflow: hidden !important;
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+    word-break: break-word !important;
+}
+
+/* Prevent documents content from causing page to narrow - but respect parent width */
+.wptran-page-content .wptran-documents,
+.wptran-page-content .wptran-documents-content,
+.entry-content .wptran-documents,
+.entry-content .wptran-documents-content,
+.content-area .wptran-documents,
+.content-area .wptran-documents-content {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    flex-shrink: 0;
+}
+
+/* CRITICAL: When documents are visible, prevent parent from shrinking */
+.wptran-documents-content:not([style*="display: none"]) {
+    display: block !important;
+}
+
+body.wptran-nav-left .wptran-page-wrapper:has(.wptran-documents-content:not([style*="display: none"])) {
+    flex-shrink: 0 !important;
+}
+
+body.wptran-nav-left .wptran-page-content:has(.wptran-documents-content:not([style*="display: none"])) {
+    flex: 1 0 auto !important;
+    flex-shrink: 0 !important;
+    min-width: 0 !important;
+}
+
+/* CRITICAL: Prevent flexbox from shrinking parent containers when documents load */
+body:has(.wptran-documents-content:not([style*="display: none"])) .wptran-page-content,
+body:has(.wptran-documents-content:not([style*="display: none"])) .entry-content,
+body:has(.wptran-documents-content:not([style*="display: none"])) .content-area {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    width: auto !important;
+}
+
+/* Fallback for browsers that don't support :has() */
+.wptran-documents-content:not([style*="display: none"]) ~ *,
+.wptran-documents-content:not([style*="display: none"]) {
+    contain: layout style;
+}
+
+/* Ensure parent containers don't shrink - but respect theme width */
+body .wptran-page-content,
+body .entry-content,
+body .content-area,
+body .site-main,
+body main {
+    min-width: 0 !important;
+}
+
+/* Prevent horizontal overflow without forcing full width */
+body {
+    overflow-x: hidden;
+}
+
+/* Combined Account Page Styling */
+.wptran-account-combined {
+    display: flex;
+    flex-direction: column;
+    gap: 30px;
+}
+
+.wptran-account-summary-section,
+.wptran-account-history-section {
+    width: 100%;
+}
+
+.wptran-account-summary-section {
+    padding-bottom: 30px;
+    border-bottom: 1px solid #ddd;
+}
+
+.wptran-account-history-section h4 {
+    margin-top: 20px;
+    margin-bottom: 15px;
+    font-size: 18px;
+    font-weight: bold;
+    color: #333;
+}
+
+.wptran-account-history-section h4:first-child {
+    margin-top: 0;
+}
+
+/* Account History Styling */
+.wptran-history-sections {
+    width: 100%;
+}
+
+.wptran-history-section {
+    margin-bottom: 30px;
+    padding: 20px;
+    background: #f9f9f9;
+    border-left: 3px solid;
+    border-left-color: var(--wp--preset--color--accent, #0073aa);
+    border-radius: 4px;
+}
+
+.wptran-history-section:last-child {
+    margin-bottom: 0;
+}
+
+.wptran-history-section h4 {
+    margin-top: 0;
+    margin-bottom: 15px;
+    font-size: 18px;
+    font-weight: bold;
+    color: #333;
+}
+
+.wptran-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 15px;
+    background: #fff;
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.wptran-table thead {
+    background: var(--wp--preset--color--accent, #0073aa);
+    color: #fff;
+}
+
+.wptran-table th {
+    padding: 12px;
+    text-align: left;
+    font-weight: bold;
+    border-bottom: 2px solid #005a87;
+}
+
+.wptran-table td {
+    padding: 12px;
+    border-bottom: 1px solid #ddd;
+}
+
+.wptran-table tbody tr:hover {
+    background: #f5f5f5;
+}
+
+.wptran-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+/* Dashboard Styling */
+.wptran-dashboard {
+    width: 100%;
+    max-width: 100%;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.wptran-dashboard-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 30px;
+}
+
+.wptran-dashboard-section {
+    width: 100%;
+}
+
+.wptran-dashboard-section-title {
+    margin-top: 0;
+    margin-bottom: 20px;
+    font-size: 24px;
+    font-weight: bold;
+    color: #333;
+    padding-bottom: 10px;
+    border-bottom: 2px solid;
+    border-bottom-color: var(--wp--preset--color--accent, #0073aa);
+}
+
+.wptran-dashboard-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 20px;
+    margin-top: 20px;
+}
+
+.wptran-dashboard-card {
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    padding: 20px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    transition: box-shadow 0.3s ease;
+    display: flex;
+    flex-direction: column;
+}
+
+.wptran-dashboard-card:hover {
+    box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+}
+
+.wptran-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #eee;
+}
+
+.wptran-card-header h4 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: bold;
+    color: #333;
+}
+
+.wptran-card-content {
+    flex: 1;
+    margin-bottom: 15px;
+}
+
+.wptran-card-value {
+    font-size: 32px;
+    font-weight: bold;
+    color: var(--wp--preset--color--accent, #0073aa);
+    margin-bottom: 10px;
+}
+
+.wptran-card-text {
+    color: #666;
+    font-size: 14px;
+    margin: 0;
+}
+
+.wptran-card-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.wptran-card-list li {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 0;
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.wptran-card-list li:last-child {
+    border-bottom: none;
+}
+
+.wptran-card-list-label {
+    font-weight: 600;
+    color: #333;
+}
+
+.wptran-card-list-value {
+    color: #666;
+    font-size: 14px;
+}
+
+.wptran-card-empty {
+    color: #999;
+    font-style: italic;
+    margin: 0;
+}
+
+.wptran-card-footer {
+    padding-top: 15px;
+    border-top: 1px solid #eee;
+}
+
+.wptran-card-link {
+    color: var(--wp--preset--color--accent, #0073aa);
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 14px;
+    transition: color 0.3s ease;
+}
+
+.wptran-card-link:hover {
+    color: var(--wp--preset--color--accent, #0073aa);
+    opacity: 0.85;
+}
+
+.wptran-card-button {
+    display: inline-block;
+    padding: 10px 20px;
+    background: var(--wp--preset--color--accent, #0073aa);
+    color: #fff;
+    text-decoration: none;
+    border-radius: 4px;
+    font-weight: 600;
+    transition: background 0.3s ease;
+    text-align: center;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.wptran-card-button:hover {
+    background: var(--wp--preset--color--accent, #0073aa);
+    opacity: 0.85;
+    color: #fff;
+}
+
+.wptran-action-card {
+    text-align: center;
+}
+
+.wptran-action-card .wptran-card-content {
+    text-align: center;
+}
+
+.wptran-action-card h4 {
+    font-size: 20px;
+    margin-bottom: 10px;
+}
+
+/* Badges */
+.wptran-badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.wptran-badge-success {
+    background: #28a745;
+    color: #fff;
+}
+
+.wptran-badge-danger {
+    background: #dc3545;
+    color: #fff;
+}
+
+.wptran-badge-warning {
+    background: #ffc107;
+    color: #333;
+}
+
+.wptran-badge-info {
+    background: #17a2b8;
+    color: #fff;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .wptran-dashboard-cards {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Profile Page Styling - matching notes page style */
+.wptran-profile-wrapper {
+    width: 100%;
+    max-width: 100%;
+}
+
+.wptran-update-profile-form {
+    width: 100%;
+}
+
+.wptran-profile-section {
+    margin-bottom: 30px;
+    padding: 20px;
+    background: #f9f9f9;
+    border-left: 3px solid #0073aa;
+    border-radius: 4px;
+}
+
+.wptran-profile-section:last-of-type {
+    margin-bottom: 20px;
+}
+
+.wptran-profile-section-title {
+    margin-top: 0;
+    margin-bottom: 20px;
+    font-size: 18px;
+    font-weight: bold;
+    color: #333;
+    padding-bottom: 10px;
+    border-bottom: 2px solid;
+    border-bottom-color: var(--wp--preset--color--accent, #0073aa);
+}
+
+.wptran-documents-content,
+.wptran-note-content,
+.wptran-esignature-content {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box;
+    overflow: hidden;
+    contain: layout style;
+    isolation: isolate;
+    display: block;
+}
+
+.wptran-documents-list {
+    margin-top: 20px;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.wptran-documents-list h4 {
+    margin-top: 20px;
+    margin-bottom: 10px;
+    font-size: 18px;
+    font-weight: bold;
+    color: #333;
+}
+
+.wptran-documents-list h4:first-child {
+    margin-top: 0;
+}
+
+.wptran-documents-list-items {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.wptran-documents-list-items li {
+    padding: 10px;
+    margin-bottom: 10px;
+    background: #f9f9f9;
+    border-left: 3px solid;
+    border-left-color: var(--wp--preset--color--accent, #0073aa);
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    word-break: break-word;
+    overflow: hidden;
+    flex-shrink: 0;
+    min-width: 0;
+}
+
+/* Ensure links in documents wrap properly */
+.wptran-documents-list-items li a {
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    word-break: break-word;
+    display: inline-block;
+    max-width: 100%;
+}
+
+/* Ensure document text doesn't cause width issues */
+.wptran-document-text {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    word-break: break-word;
+    overflow: hidden;
+}
+
+/* Prevent any tables in document text from causing width issues */
+.wptran-document-text table {
+    width: 100% !important;
+    max-width: 100% !important;
+    table-layout: fixed;
+    box-sizing: border-box;
+}
+
+.wptran-document-text * {
+    max-width: 100%;
+    box-sizing: border-box;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+}
+
+/* Ensure loading state doesn't affect width */
+.wptran-documents .wptran-loading {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.wptran-save-note-wrapper {
+    width: 100%;
+}
+
+.wptran-saved-notes {
+    margin-top: 30px;
+    padding-top: 20px;
+    border-top: 1px solid #ddd;
+}
+
+.wptran-saved-notes h4 {
+    margin-bottom: 15px;
+    font-size: 18px;
+    font-weight: bold;
+    color: #333;
+}
+
+.wptran-notes-list {
+    margin-top: 15px;
+}
+
+.wptran-notes-items {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.wptran-note-item {
+    padding: 15px;
+    margin-bottom: 15px;
+    background: #f9f9f9;
+    border-left: 3px solid;
+    border-left-color: var(--wp--preset--color--accent, #0073aa);
+    border-radius: 4px;
+}
+
+.wptran-note-item.wptran-note-urgent {
+    border-left-color: #dc3545;
+    background: #fff5f5;
+}
+
+.wptran-urgent-badge {
+    display: inline-block;
+    padding: 3px 8px;
+    background: #dc3545;
+    color: #fff;
+    font-size: 12px;
+    font-weight: bold;
+    border-radius: 3px;
+    margin-bottom: 10px;
+}
+
+.wptran-note-text {
+    margin-bottom: 8px;
+    color: #333;
+    line-height: 1.6;
+}
+
+.wptran-note-date {
+    font-size: 12px;
+    color: #666;
+    font-style: italic;
+}
+
+/* Page title styling */
+.wptran-page-title {
+    margin-top: 0;
+    margin-bottom: 20px;
+    font-size: 28px;
+    font-weight: bold;
+    color: #333;
+    padding-bottom: 10px;
+    border-bottom: 2px solid #0073aa;
+}
+
+/* CRITICAL: Prevent Documents and E-Signature pages from affecting HEADER/FOOTER width */
+/* Only lock header and footer to 100% width - let content area use theme width */
+html.wptran-documents-page,
+html.wptran-esignature-page,
+body.wptran-documents-page,
+body.wptran-esignature-page {
+    overflow-x: hidden !important;
+}
+
+/* Lock HEADER and FOOTER to 100% width - prevent them from narrowing */
+body.wptran-documents-page header,
+body.wptran-documents-page footer,
+body.wptran-documents-page .header,
+body.wptran-documents-page .footer,
+body.wptran-documents-page .site-header,
+body.wptran-documents-page .site-footer,
+body.wptran-esignature-page header,
+body.wptran-esignature-page footer,
+body.wptran-esignature-page .header,
+body.wptran-esignature-page .footer,
+body.wptran-esignature-page .site-header,
+body.wptran-esignature-page .site-footer {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 100% !important;
+    flex-shrink: 0 !important;
+}
+
+/* Lock site wrapper to 100% to keep header/footer full width */
+body.wptran-documents-page .site,
+body.wptran-esignature-page .site {
+    width: 100% !important;
+    max-width: 100% !important;
+}
+
+/* Allow content area to use theme's normal width constraints */
+/* But prevent document content from causing it to shrink */
+body.wptran-documents-page .site-content,
+body.wptran-documents-page .content-area,
+body.wptran-documents-page .site-main,
+body.wptran-documents-page main,
+body.wptran-documents-page article,
+body.wptran-documents-page .entry-content,
+body.wptran-documents-page #content,
+body.wptran-esignature-page .site-content,
+body.wptran-esignature-page .content-area,
+body.wptran-esignature-page .site-main,
+body.wptran-esignature-page main,
+body.wptran-esignature-page article,
+body.wptran-esignature-page .entry-content,
+body.wptran-esignature-page #content {
+    min-width: 0 !important;
+    flex-shrink: 0 !important;
+    width: auto !important;
+    max-width: 100% !important;
+    /* Let theme handle width but prevent shrinking */
+}
+
+/* Document containers - simple overflow scroll */
+body.wptran-documents-page .wptran-documents,
+body.wptran-documents-page .wptran-documents-content,
+body.wptran-esignature-page .wptran-esignature,
+body.wptran-esignature-page .wptran-esignature-content {
+    overflow-x: auto !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+}
+
+/* Force all content inside documents/esignature to stay within bounds */
+body.wptran-documents-page .wptran-documents *,
+body.wptran-documents-page .wptran-documents-content *,
+body.wptran-esignature-page .wptran-esignature *,
+body.wptran-esignature-page .wptran-esignature-content * {
+    max-width: 100% !important;
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+    word-break: break-word !important;
+    box-sizing: border-box !important;
+}
+
+/* Prevent tables from expanding beyond container */
+body.wptran-documents-page .wptran-documents table,
+body.wptran-documents-page .wptran-documents-content table,
+body.wptran-esignature-page .wptran-esignature table,
+body.wptran-esignature-page .wptran-esignature-content table,
+body.wptran-documents-page .wptran-document-text table,
+body.wptran-esignature-page .wptran-document-text table {
+    width: 100% !important;
+    max-width: 100% !important;
+    table-layout: fixed !important;
+    display: table !important;
+}
+
+/* Prevent images from expanding beyond container */
+body.wptran-documents-page .wptran-documents img,
+body.wptran-documents-page .wptran-documents-content img,
+body.wptran-esignature-page .wptran-esignature img,
+body.wptran-esignature-page .wptran-esignature-content img,
+body.wptran-documents-page .wptran-document-text img,
+body.wptran-esignature-page .wptran-document-text img {
+    max-width: 100% !important;
+    height: auto !important;
+    display: block !important;
+}
+
+/* Ensure page wrapper and content respect theme width but don't shrink */
+body.wptran-documents-page .wptran-page-wrapper,
+body.wptran-esignature-page .wptran-page-wrapper {
+    min-width: 0 !important;
+    flex-shrink: 0 !important;
+    width: auto !important;
+    max-width: 100% !important;
+}
+
+body.wptran-documents-page .wptran-page-content,
+body.wptran-esignature-page .wptran-page-content {
+    min-width: 0 !important;
+    flex-shrink: 0 !important;
+    width: auto !important;
+    max-width: 100% !important;
+}
+
+/* Document text - allow scrolling if wide */
+.wptran-esignature .wptran-document-text {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+    word-break: break-word !important;
+    overflow-x: auto !important;
+    overflow-y: visible !important;
+}
+
+.wptran-esignature .wptran-document-text table {
+    width: 100% !important;
+    max-width: 100% !important;
+    table-layout: fixed !important;
+    box-sizing: border-box !important;
+}
+
+.wptran-esignature .wptran-document-text img {
+    max-width: 100% !important;
+    height: auto !important;
+}
+
+.wptran-esignature .wptran-document-text pre,
+.wptran-esignature .wptran-document-text code {
+    white-space: pre-wrap !important;
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+    max-width: 100% !important;
+}
+
+/* CRITICAL: Document text wrapper - MUST prevent any width expansion */
+.wptran-document-text-wrapper {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    contain: layout style !important;
+    isolation: isolate !important;
+    display: block !important;
+}
+
+/* Iframe for document content - completely isolated */
+.wptran-document-iframe {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    display: block !important;
+    border: none !important;
+}
+
+/* Document text container */
+.wptran-document-text,
+body.wptran-documents-page .wptran-document-text,
+body.wptran-esignature-page .wptran-document-text {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    display: block !important;
+    overflow-x: auto !important;
+    overflow-y: visible !important;
+}
+
+/* CRITICAL: Override ALL inline styles and attributes on EVERY element */
+.wptran-document-text-wrapper *,
+.wptran-document-text *,
+body.wptran-documents-page .wptran-document-text-wrapper *,
+body.wptran-documents-page .wptran-document-text *,
+body.wptran-esignature-page .wptran-document-text-wrapper *,
+body.wptran-esignature-page .wptran-document-text * {
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+    word-break: break-word !important;
+}
+
+/* Override width attributes on tables - highest specificity */
+.wptran-document-text-wrapper table,
+.wptran-document-text table,
+body.wptran-documents-page .wptran-document-text-wrapper table,
+body.wptran-documents-page .wptran-document-text table,
+body.wptran-esignature-page .wptran-document-text-wrapper table,
+body.wptran-esignature-page .wptran-document-text table {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    table-layout: fixed !important;
+    display: table !important;
+}
+
+/* Override width on ALL table cells */
+.wptran-document-text-wrapper table td,
+.wptran-document-text-wrapper table th,
+.wptran-document-text table td,
+.wptran-document-text table th,
+body.wptran-documents-page .wptran-document-text-wrapper table td,
+body.wptran-documents-page .wptran-document-text-wrapper table th,
+body.wptran-documents-page .wptran-document-text table td,
+body.wptran-documents-page .wptran-document-text table th,
+body.wptran-esignature-page .wptran-document-text-wrapper table td,
+body.wptran-esignature-page .wptran-document-text-wrapper table th,
+body.wptran-esignature-page .wptran-document-text table td,
+body.wptran-esignature-page .wptran-document-text table th {
+    max-width: 100% !important;
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+    word-break: break-word !important;
+}
+
+/* Override width on divs and other block elements */
+.wptran-document-text-wrapper div,
+.wptran-document-text div,
+body.wptran-documents-page .wptran-document-text-wrapper div,
+body.wptran-documents-page .wptran-document-text div,
+body.wptran-esignature-page .wptran-document-text-wrapper div,
+body.wptran-esignature-page .wptran-document-text div {
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+}
+
+/* Override width on images */
+.wptran-document-text-wrapper img,
+.wptran-document-text img,
+body.wptran-documents-page .wptran-document-text-wrapper img,
+body.wptran-documents-page .wptran-document-text img,
+body.wptran-esignature-page .wptran-document-text-wrapper img,
+body.wptran-esignature-page .wptran-document-text img {
+    max-width: 100% !important;
+    height: auto !important;
+    display: block !important;
+}
+
+/* Override width on pre/code */
+.wptran-document-text-wrapper pre,
+.wptran-document-text-wrapper code,
+.wptran-document-text pre,
+.wptran-document-text code,
+body.wptran-documents-page .wptran-document-text-wrapper pre,
+body.wptran-documents-page .wptran-document-text-wrapper code,
+body.wptran-documents-page .wptran-document-text pre,
+body.wptran-documents-page .wptran-document-text code,
+body.wptran-esignature-page .wptran-document-text-wrapper pre,
+body.wptran-esignature-page .wptran-document-text-wrapper code,
+body.wptran-esignature-page .wptran-document-text pre,
+body.wptran-esignature-page .wptran-document-text code {
+    white-space: pre-wrap !important;
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+    max-width: 100% !important;
+    overflow-x: auto !important;
+}
+
+/* Force pre/code to wrap */
+body.wptran-documents-page .wptran-document-text pre,
+body.wptran-documents-page .wptran-document-text code,
+body.wptran-esignature-page .wptran-document-text pre,
+body.wptran-esignature-page .wptran-document-text code {
+    white-space: pre-wrap !important;
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+    max-width: 100% !important;
+    overflow-x: auto !important;
+}
+
+/* Contact Information Cards */
+.wptran-contact-info-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 20px;
+    margin-bottom: 40px;
+}
+
+.wptran-contact-card {
+    background: #fff;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    padding: 24px;
+    text-align: center;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+    transition: box-shadow 0.3s ease, transform 0.3s ease;
+}
+
+.wptran-contact-card:hover {
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    transform: translateY(-2px);
+}
+
+.wptran-contact-card-icon {
+    font-size: 32px;
+    margin-bottom: 12px;
+    line-height: 1;
+}
+
+.wptran-contact-card-label {
+    font-weight: 600;
+    color: #666;
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 8px;
+}
+
+.wptran-contact-card-value {
+    font-size: 16px;
+    color: #333;
+    line-height: 1.5;
+}
+
+.wptran-contact-card-value a {
+    color: var(--wp--preset--color--accent, #0073aa);
+    text-decoration: none;
+    transition: color 0.3s ease;
+}
+
+.wptran-contact-card-value a:hover {
+    color: var(--wp--preset--color--accent, #0073aa);
+    text-decoration: underline;
+}
+
+/* Responsive adjustments for contact cards */
+@media (max-width: 768px) {
+    .wptran-contact-info-cards {
+        grid-template-columns: 1fr;
+        gap: 16px;
+    }
+    
+    .wptran-contact-card {
+        padding: 20px;
+    }
+}
