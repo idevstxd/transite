@@ -100,6 +100,11 @@ class WP_Tran_API_Client {
         
         $headers = array_merge($default_headers, $headers);
         
+        // For ProcessExpressApplication, log headers being sent
+        if (strpos($endpoint, 'ProcessExpressApplication') !== false) {
+            error_log('[WP_TRAN] ProcessExpressApplication headers: ' . print_r($headers, true));
+        }
+        
         // Prepare request arguments
         // Use longer timeout for production environments (60 seconds)
         // WordPress default is 5 seconds, which is too short for API calls
@@ -150,7 +155,41 @@ class WP_Tran_API_Client {
         // Add body for POST/PUT/PATCH requests (only if data is provided and not null)
         if (in_array($method, array('POST', 'PUT', 'PATCH'))) {
             if ($data !== null) {
-                $args['body'] = is_array($data) ? json_encode($data) : $data;
+                if (is_array($data)) {
+                    // For ProcessExpressApplication, try keeping null values
+                    // Some APIs require nullable fields to be present (even as null)
+                    // The schema says "nullable" which might mean "can be null" not "can be omitted"
+                    // Don't remove null values - let the API validate them
+                    
+                    // Encode with JSON_UNESCAPED_SLASHES
+                    $json_body = json_encode($data, JSON_UNESCAPED_SLASHES);
+                    
+                    // Log JSON encoding errors
+                    if (json_last_error() !== JSON_ERROR_NONE) {
+                        WP_Tran_Database::log(
+                            $this->merchant_id,
+                            'api_error',
+                            'error',
+                            'JSON encoding failed for request body',
+                            array(
+                                'json_error' => json_last_error_msg(),
+                                'data_keys' => array_keys($data)
+                            ),
+                            false
+                        );
+                    }
+                    
+                    // For ProcessExpressApplication endpoint, log the exact JSON being sent
+                    if (strpos($endpoint, 'ProcessExpressApplication') !== false) {
+                        error_log('[WP_TRAN] ProcessExpressApplication JSON body: ' . $json_body);
+                        error_log('[WP_TRAN] JSON body length: ' . strlen($json_body));
+                        error_log('[WP_TRAN] JSON body (pretty): ' . json_encode($data, JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT));
+                    }
+                    
+                    $args['body'] = $json_body;
+                } else {
+                    $args['body'] = $data;
+                }
             }
             // If data is null and method is POST, don't send body (for endpoints that don't need it)
         }
@@ -330,7 +369,8 @@ class WP_Tran_API_Client {
             'success' => $status_code >= 200 && $status_code < 300,
             'data' => is_array($data) ? $data : array(),
             'code' => intval($status_code),
-            'headers' => is_array($response_headers) ? $response_headers : array()
+            'headers' => is_array($response_headers) ? $response_headers : array(),
+            'raw_body' => $body // Include raw body for debugging, especially for 400 errors
         );
         
         return $result;
@@ -976,13 +1016,24 @@ class WP_Tran_API_Client {
             $api_data['phoneNumber'] = $profile_data['phoneNumber'];
         }
         
-        // CRITICAL: Based on API errors, additionalFields causes validation errors
-        // The API expects integers for address fields (city, state, etc.) which is incorrect
-        // We will NOT send additionalFields at all - only send phone/email at root level
-        // Address and name fields cannot be updated via this endpoint based on API behavior
+        // Address fields - send at root level
+        if (isset($profile_data['address1'])) {
+            $api_data['address1'] = $profile_data['address1'];
+        }
+        if (isset($profile_data['city'])) {
+            $api_data['city'] = $profile_data['city'];
+        }
+        if (isset($profile_data['state'])) {
+            $api_data['state'] = $profile_data['state'];
+        }
+        if (isset($profile_data['zipCode'])) {
+            $api_data['zipCode'] = $profile_data['zipCode'];
+        }
         
-        // DO NOT include additionalFields - it causes API errors
-        // The API rejects string values in additionalFields (expects integers incorrectly)
+        // Communication preferences
+        if (isset($profile_data['preferences']) && is_array($profile_data['preferences'])) {
+            $api_data['preferences'] = $profile_data['preferences'];
+        }
         
         // Log the API data being sent (full structure for debugging)
         WP_Tran_Database::log(
@@ -994,9 +1045,12 @@ class WP_Tran_API_Client {
                 'has_custEmail' => !empty($api_data['custEmail']),
                 'has_mobileNumber' => isset($api_data['mobileNumber']),
                 'has_phoneNumber' => isset($api_data['phoneNumber']),
-                'has_additionalFields' => isset($api_data['additionalFields']),
-                'additionalFields_keys' => isset($api_data['additionalFields']) ? array_keys($api_data['additionalFields']) : [],
-                'additionalFields_content' => isset($api_data['additionalFields']) ? $api_data['additionalFields'] : null,
+                'has_address1' => isset($api_data['address1']),
+                'has_city' => isset($api_data['city']),
+                'has_state' => isset($api_data['state']),
+                'has_zipCode' => isset($api_data['zipCode']),
+                'has_preferences' => isset($api_data['preferences']),
+                'preferences_keys' => isset($api_data['preferences']) ? array_keys($api_data['preferences']) : [],
                 'full_api_data_keys' => array_keys($api_data)
             ),
             false
@@ -1537,6 +1591,198 @@ class WP_Tran_API_Client {
                 : 'Failed to save signatures',
             'code' => $response['code']
         );
+    }
+    
+    /**
+     * Process Express Application
+     * POST /api/v1/Account/ProcessExpressApplication
+     * Submit a quick application for processing
+     * 
+     * @param array $application_data Array with customerInfo, bankAccountInfo, payrollInfo, applicationInfo
+     * @return array Response with success status, isApproved, approvedAmount, documentID, etc.
+     */
+    public function process_express_application($application_data) {
+        $api_path = $this->get_api_path();
+        // Based on OpenAPI spec: /api/v1/Account/ProcessExpressApplication
+        $endpoint = $api_path . '/Account/ProcessExpressApplication';
+        
+        // The API error "MerchantId in Token does not match" suggests the API reads merchant ID from the token itself
+        // The query parameter might not be needed, but let's try without it first since the error says it's checking the token
+        // If the merchant ID is in the token, it should be validated from there
+        // Note: Some APIs ignore query params when they expect the merchant ID in the token
+        
+        // Log merchant ID being used for debugging
+        WP_Tran_Database::log(
+            $this->merchant_id,
+            'api_info',
+            'info',
+            'ProcessExpressApplication - Merchant ID verification',
+            array(
+                'merchant_id' => $this->merchant_id,
+                'merchant_id_length' => strlen($this->merchant_id),
+                'merchant_id_type' => gettype($this->merchant_id),
+                'has_token' => !empty($this->token),
+                'token_length' => $this->token ? strlen($this->token) : 0
+            ),
+            false
+        );
+        
+        // Log endpoint and request data structure
+        WP_Tran_Database::log(
+            $this->merchant_id,
+            'api_info',
+            'info',
+            'ProcessExpressApplication - Preparing request',
+            array(
+                'endpoint' => $endpoint,
+                'has_customerInfo' => isset($application_data['customerInfo']),
+                'has_bankAccountInfo' => isset($application_data['bankAccountInfo']),
+                'has_payrollInfo' => isset($application_data['payrollInfo']),
+                'has_applicationInfo' => isset($application_data['applicationInfo']),
+                'has_token' => !empty($this->token)
+            ),
+            false
+        );
+        
+        // Build request body according to API spec
+        // The API schema has "additionalProperties": false, so we must match exactly
+        // Empty strings have already been converted to null in the mapping function
+        // Don't use clean_request_data here - it might remove required nullable fields
+        // NOTE: Do NOT add merchantId to the request body - it violates "additionalProperties": false
+        // The merchant ID must come from the token (initial auth token or merchant token)
+        $request_data = array(
+            'customerInfo' => isset($application_data['customerInfo']) ? $application_data['customerInfo'] : array(),
+            'bankAccountInfo' => isset($application_data['bankAccountInfo']) ? $application_data['bankAccountInfo'] : array(),
+            'payrollInfo' => isset($application_data['payrollInfo']) ? $application_data['payrollInfo'] : array(),
+            'applicationInfo' => isset($application_data['applicationInfo']) ? $application_data['applicationInfo'] : array()
+        );
+        
+        // Log sanitized request data (no sensitive info)
+        $log_data = $request_data;
+        if (isset($log_data['customerInfo']['last4SSN'])) {
+            $log_data['customerInfo']['last4SSN'] = '****';
+        }
+        if (isset($log_data['bankAccountInfo']['accountNumber'])) {
+            $log_data['bankAccountInfo']['accountNumber'] = '****';
+        }
+        WP_Tran_Database::log(
+            $this->merchant_id,
+            'api_info',
+            'info',
+            'ProcessExpressApplication - Request data structure',
+            $log_data,
+            false
+        );
+        
+        $response = $this->request($endpoint, 'POST', $request_data);
+        
+        // Log response with full details for debugging
+        $log_data = array(
+            'success' => $response['success'],
+            'code' => isset($response['code']) ? $response['code'] : 'N/A',
+            'error' => isset($response['error']) ? $response['error'] : null,
+            'has_data' => isset($response['data']),
+            'data_keys' => isset($response['data']) && is_array($response['data']) ? array_keys($response['data']) : null
+        );
+        
+        // For 400 errors, log the full response data to help debug validation issues
+        if (isset($response['code']) && $response['code'] == 400) {
+            $log_data['full_response_data'] = isset($response['data']) ? $response['data'] : 'No data in response';
+            $log_data['raw_response'] = isset($response['raw_body']) ? substr($response['raw_body'], 0, 1000) : 'No raw body';
+        }
+        
+        WP_Tran_Database::log(
+            $this->merchant_id,
+            $response['success'] ? 'api_info' : 'api_error',
+            $response['success'] ? 'info' : 'error',
+            'ProcessExpressApplication - Response',
+            $log_data,
+            false
+        );
+        
+        if ($response['success']) {
+            $data = $response['data'];
+            
+            return array(
+                'success' => true,
+                'data' => $data
+            );
+        }
+        
+        // Enhanced error message
+        $error_message = 'Failed to process application';
+        if (isset($response['data']['statusDescription'])) {
+            $error_message = $response['data']['statusDescription'];
+        } elseif (isset($response['error'])) {
+            $error_message = $response['error'];
+        } elseif (isset($response['data']['message'])) {
+            $error_message = $response['data']['message'];
+        }
+        
+        return array(
+            'success' => false,
+            'error' => $error_message,
+            'code' => isset($response['code']) ? $response['code'] : null,
+            'data' => isset($response['data']) ? $response['data'] : null
+        );
+    }
+    
+    /**
+     * Remove null values from array recursively
+     * Some APIs reject null values even though schema says nullable
+     */
+    private function remove_null_values($data) {
+        if (!is_array($data)) {
+            return $data;
+        }
+        
+        $cleaned = array();
+        foreach ($data as $key => $value) {
+            if (is_array($value)) {
+                $cleaned_value = $this->remove_null_values($value);
+                // Only include array if it's not empty after cleaning
+                if (!empty($cleaned_value) || (is_array($cleaned_value) && count($cleaned_value) > 0)) {
+                    $cleaned[$key] = $cleaned_value;
+                }
+            } elseif ($value !== null) {
+                // Only include non-null values
+                $cleaned[$key] = $value;
+            }
+            // Skip null values entirely
+        }
+        return $cleaned;
+    }
+    
+    /**
+     * Clean request data - remove empty strings and null values
+     * Some APIs reject requests with empty strings, preferring omitted fields or null
+     * 
+     * NOTE: The API schema has "additionalProperties": false, so we must be very careful
+     * to only include fields that are defined in the schema. Empty strings should be
+     * converted to null (not omitted) if the field is nullable in the schema.
+     */
+    private function clean_request_data($data) {
+        if (!is_array($data)) {
+            return $data;
+        }
+        
+        $cleaned = array();
+        foreach ($data as $key => $value) {
+            if (is_array($value)) {
+                $cleaned_value = $this->clean_request_data($value);
+                // Always include arrays (even if empty) - let the API validate
+                $cleaned[$key] = $cleaned_value;
+            } elseif ($value === '') {
+                // Convert empty strings to null (API may accept null but not empty string)
+                $cleaned[$key] = null;
+            } elseif ($value === null) {
+                // Keep null values - API schema shows many fields are nullable
+                $cleaned[$key] = null;
+            } else {
+                $cleaned[$key] = $value;
+            }
+        }
+        return $cleaned;
     }
     
     /**

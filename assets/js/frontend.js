@@ -797,28 +797,12 @@
             loadUpdateProfile();
         }
         
-        // Move page title into content area when navigation is left
+        // Ensure proper layout when navigation is left
         if ($('body').hasClass('wptran-nav-left')) {
             var $pageWrapper = $('.wptran-page-wrapper');
             var $pageContent = $('.wptran-page-content');
             
             if ($pageWrapper.length && $pageContent.length) {
-                // Find page title/header elements - try multiple selectors
-                var $title = $('.entry-header, .page-header, .post-header, h1.entry-title, h1.page-title, .entry-title, .page-title, article > header, .site-main > header, main > header').not('.wptran-page-wrapper *').first();
-                
-                // Also try to find h1 that's a direct child of main content areas
-                if (!$title.length) {
-                    $title = $('.site-main > h1, main > h1, article > h1, .content-area > h1, #content > h1').not('.wptran-page-wrapper *').first();
-                }
-                
-                // If title is found and not already inside the wrapper
-                if ($title.length && !$title.closest('.wptran-page-wrapper').length) {
-                    // Mark as moved
-                    $title.addClass('wptran-moved');
-                    // Move title to the beginning of page content
-                    $pageContent.prepend($title);
-                }
-                
                 // Also ensure the wrapper is properly positioned
                 // Find the main content container
                 var $mainContent = $('.site-main, main, .content-area, #content, .entry-content').first();
@@ -840,6 +824,50 @@
                 });
             }
         }
+        
+        // Mobile dropdown navigation handler
+        $('.wptran-nav-mobile-dropdown').on('change', function() {
+            var $select = $(this);
+            var selectedValue = $select.val();
+            
+            if (selectedValue === 'logout') {
+                // Handle logout
+                if (confirm('Are you sure you want to logout?')) {
+                    $.ajax({
+                        url: wptran.ajax_url,
+                        type: 'POST',
+                        data: {
+                            action: 'wptran_customer_logout',
+                            nonce: wptran.nonce
+                        },
+                        success: function(response) {
+                            if (response.success) {
+                                window.location.href = wptran.dashboard_url || '/portal/';
+                            }
+                        }
+                    });
+                } else {
+                    // Reset dropdown to current page
+                    var currentUrl = window.location.href;
+                    $select.find('option').each(function() {
+                        if ($(this).val() === currentUrl || $(this).val() === currentUrl.replace(/\/$/, '')) {
+                            $select.val($(this).val());
+                        }
+                    });
+                }
+            } else if (selectedValue && selectedValue !== '') {
+                // Navigate to selected page
+                window.location.href = selectedValue;
+            } else {
+                // Reset to current page if empty option selected
+                var currentUrl = window.location.href;
+                $select.find('option').each(function() {
+                    if ($(this).val() === currentUrl || $(this).val() === currentUrl.replace(/\/$/, '')) {
+                        $select.val($(this).val());
+                    }
+                });
+            }
+        });
         
     });
     
@@ -2265,7 +2293,12 @@
                 if (response.success) {
                     $message.addClass('wptran-success').html(response.data.message || 'Signatures saved successfully!');
                     setTimeout(function() {
-                        location.reload();
+                        // Redirect to return URL if provided, otherwise reload
+                        if (window.wptranReturnUrl) {
+                            window.location.href = window.wptranReturnUrl;
+                        } else {
+                            location.reload();
+                        }
                     }, 2000);
                 } else {
                     $message.addClass('wptran-error').html(response.data.message || 'Failed to save signatures');
@@ -2283,6 +2316,18 @@
         var $container = $('.wptran-esignature');
         var $content = $container.find('.wptran-esignature-content');
         
+        // Check for URL parameters (from other plugins or direct links)
+        var urlParams = new URLSearchParams(window.location.search);
+        var urlApplNo = urlParams.get('appl_no');
+        var urlDocumentId = urlParams.get('document_id');
+        var urlReturnUrl = urlParams.get('return_url');
+        var urlPaymentMethodId = urlParams.get('payment_method_id');
+        
+        // Store return URL for after signing
+        if (urlReturnUrl) {
+            window.wptranReturnUrl = urlReturnUrl;
+        }
+        
         // Get user's IP address
         var userIP = '';
         $.ajax({
@@ -2293,6 +2338,12 @@
                 userIP = data.ip || '';
             }
         });
+        
+        // If application number provided in URL, use it directly
+        if (urlApplNo && urlApplNo > 0) {
+            loadDocumentsForSignature(parseInt(urlApplNo), userIP, $content, urlDocumentId ? parseInt(urlDocumentId) : null, urlPaymentMethodId ? parseInt(urlPaymentMethodId) : null);
+            return;
+        }
         
         // Get account summary to check if signatures are required
         $.ajax({
@@ -2348,7 +2399,7 @@
                             }
                             
                             if (applNo && applNo > 0) {
-                                loadDocumentsForSignature(applNo, userIP, $content);
+                                loadDocumentsForSignature(applNo, userIP, $content, urlDocumentId ? parseInt(urlDocumentId) : null, urlPaymentMethodId ? parseInt(urlPaymentMethodId) : null);
                             } else {
                                 $content.html('<div class="wptran-error-message"><p>Application number is required to load documents for signature. Please ensure you have an active application.</p></div>');
                             }
@@ -2358,7 +2409,7 @@
                         }
                     });
                 } else {
-                    loadDocumentsForSignature(applNo, userIP, $content);
+                    loadDocumentsForSignature(applNo, userIP, $content, urlDocumentId ? parseInt(urlDocumentId) : null, urlPaymentMethodId ? parseInt(urlPaymentMethodId) : null);
                 }
             },
             error: function() {
@@ -2367,7 +2418,7 @@
         });
     }
     
-    function loadDocumentsForSignature(applNo, userIP, $content) {
+    function loadDocumentsForSignature(applNo, userIP, $content, specificDocumentId, paymentMethodId) {
         $.ajax({
             url: wptran.ajax_url,
             type: 'POST',
@@ -2381,6 +2432,10 @@
                 if (docsResponse.success && docsResponse.data && docsResponse.data.documentsData) {
                     var documents = docsResponse.data.documentsData;
                     var documentsNeedingSignature = documents.filter(function(doc) {
+                        // If specific document ID provided, only show that document
+                        if (specificDocumentId && doc.documentId !== specificDocumentId) {
+                            return false;
+                        }
                         return doc.eSigCount > 0 && (!doc.signaturesData || doc.signaturesData.length < doc.eSigCount);
                     });
                     
@@ -2389,7 +2444,7 @@
                         return;
                     }
                     
-                    formatESignature(documentsNeedingSignature, userIP, $content);
+                    formatESignature(documentsNeedingSignature, userIP, $content, paymentMethodId);
                 } else {
                     $content.html('<div class="wptran-error-message"><p>Failed to load documents. Please try again later.</p></div>');
                 }
@@ -2400,7 +2455,7 @@
         });
     }
     
-    function formatESignature(documents, userIP, $content) {
+    function formatESignature(documents, userIP, $content, paymentMethodId) {
         var html = '<form id="wptran-save-signatures-form" class="wptran-signatures-form">';
         html += '<h3>Documents Requiring Signature</h3>';
         html += '<p>Please review and sign the following documents:</p>';
@@ -2461,6 +2516,11 @@
         html += '<div class="wptran-form-group">';
         html += '<label><input type="checkbox" name="is_military_personnel"> I am a military personnel</label>';
         html += '</div>';
+        
+        // Store payment method ID if provided
+        if (paymentMethodId) {
+            html += '<input type="hidden" name="payment_method_id" value="' + paymentMethodId + '">';
+        }
         
         html += '<div class="wptran-form-group">';
         html += '<button type="submit" class="wptran-submit-btn">Submit Signatures</button>';

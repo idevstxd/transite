@@ -388,15 +388,81 @@ class WP_Tran_Frontend {
      * Render eSignature content
      */
     public function render_esignature_content() {
-        if (!WP_Tran_Auth::require_auth()) {
-            return '<p>' . __('You must be logged in to sign documents.', 'wptran') . '</p>';
-        }
+        // E-signature is public - users sign before creating account
+        // No auth check needed
         
         ob_start();
         ?>
         <div class="wptran-esignature">
             <div class="wptran-esignature-content">
                 <div class="wptran-loading"><?php _e('Loading...', 'wptran'); ?></div>
+            </div>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+    
+    /**
+     * Render processing page content
+     */
+    public function render_processing_content() {
+        // Processing page doesn't require auth (user might not be logged in yet)
+        ob_start();
+        ?>
+        <div class="wptran-processing-container">
+            <div class="wptran-spinner"></div>
+            <p class="wptran-processing-message">Processing your application...</p>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+    
+    /**
+     * Render application error page content
+     */
+    public function render_application_error_content() {
+        ob_start();
+        ?>
+        <div class="wptran-error-page">
+            <div class="wptran-error-icon">⚠️</div>
+            <h2>Application Error</h2>
+            <p>We encountered an error processing your application. Please try again or contact support for assistance.</p>
+            <div class="wptran-error-actions">
+                <a href="<?php echo esc_url(home_url('/')); ?>" class="wptran-button">Return to Home</a>
+                <a href="<?php echo esc_url(WP_Tran_Routes::get_route_url('contact_us')); ?>" class="wptran-button">Contact Support</a>
+            </div>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+    
+    /**
+     * Render application denied page content
+     */
+    public function render_application_denied_content() {
+        $denial_reasons = WP_Tran_Session::get('application_denial_reasons');
+        
+        ob_start();
+        ?>
+        <div class="wptran-denied-page">
+            <div class="wptran-denied-icon">❌</div>
+            <h2>Application Denied</h2>
+            <p>We're sorry, but your application could not be approved at this time.</p>
+            
+            <?php if ($denial_reasons && is_array($denial_reasons) && !empty($denial_reasons)) : ?>
+                <div class="wptran-denial-reasons">
+                    <h3>Reason(s):</h3>
+                    <ul>
+                        <?php foreach ($denial_reasons as $reason) : ?>
+                            <li><?php echo esc_html(isset($reason['description']) ? $reason['description'] : (is_string($reason) ? $reason : 'Unknown reason')); ?></li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+            <?php endif; ?>
+            
+            <div class="wptran-denied-actions">
+                <a href="<?php echo esc_url(home_url('/')); ?>" class="wptran-button">Return to Home</a>
+                <a href="<?php echo esc_url(WP_Tran_Routes::get_route_url('contact_us')); ?>" class="wptran-button">Contact Support</a>
             </div>
         </div>
         <?php
@@ -608,7 +674,7 @@ class WP_Tran_Frontend {
         // Add inline CSS for portal max-width
         $portal_max_width = get_option('wptran_portal_max_width', '1400px');
         if (!empty($portal_max_width)) {
-            $custom_css = '.wptran-dashboard { max-width: ' . esc_attr($portal_max_width) . '; }';
+            $custom_css = ':root { --wptran-portal-max-width: ' . esc_attr($portal_max_width) . '; }';
             wp_add_inline_style('wptran-frontend', $custom_css);
         }
         

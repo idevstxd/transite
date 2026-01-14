@@ -67,7 +67,10 @@ class WP_Tran_Layout {
             'update_profile' => 'my-profile',
             'save_note' => 'notes',
             'contact_us' => 'contact-support',
-            'esignature' => 'e-signature'
+            'esignature' => 'e-signature',
+            'processing' => 'processing',
+            'application_error' => 'application-error',
+            'application_denied' => 'application-denied'
         );
         
         foreach ($mapping as $type => $page_id) {
@@ -139,6 +142,26 @@ class WP_Tran_Layout {
         ob_start();
         ?>
         <nav class="wptran-navigation wptran-navigation-<?php echo esc_attr($position); ?>">
+            <!-- Mobile Dropdown Selector -->
+            <div class="wptran-nav-mobile-selector">
+                <select class="wptran-nav-mobile-dropdown">
+                    <option value=""><?php _e('Select a page...', 'wptran'); ?></option>
+                    <?php foreach ($dashboard_pages as $route_type => $page) : 
+                        $is_active = ($current_page_type === $route_type);
+                        $selected = $is_active ? 'selected' : '';
+                    ?>
+                        <option value="<?php echo esc_url($page['url']); ?>" <?php echo $selected; ?>>
+                            <?php echo esc_html($page['label']); ?>
+                        </option>
+                    <?php endforeach; ?>
+                    
+                    <?php if ($show_logout) : ?>
+                        <option value="logout" class="wptran-logout-option"><?php _e('Logout', 'wptran'); ?></option>
+                    <?php endif; ?>
+                </select>
+            </div>
+            
+            <!-- Desktop Navigation Menu -->
             <ul class="wptran-nav-menu">
                 <?php foreach ($dashboard_pages as $route_type => $page) : 
                     $is_active = ($current_page_type === $route_type);
@@ -186,7 +209,10 @@ class WP_Tran_Layout {
             'update_profile' => 'render_update_profile_content',
             'save_note' => 'render_save_note_content',
             'contact_us' => 'render_contact_us_content',
-            'esignature' => 'render_esignature_content'
+            'esignature' => 'render_esignature_content',
+            'processing' => 'render_processing_content',
+            'application_error' => 'render_application_error_content',
+            'application_denied' => 'render_application_denied_content'
         );
         
         if (!isset($content_methods[$page_type])) {
@@ -249,6 +275,12 @@ class WP_Tran_Layout {
             $content = '';
         }
         
+        // Processing, e-signature, and error pages are public - no navigation, no auth check
+        if (in_array($page_type, array('processing', 'esignature', 'application_error', 'application_denied'))) {
+            $page_content = self::render_content($page_type);
+            return $page_content;
+        }
+        
         // For dashboard page, always render (even if not authenticated - it will show login form)
         // For other pages, check authentication
         $is_authenticated = WP_Tran_Session::is_authenticated();
@@ -284,13 +316,37 @@ class WP_Tran_Layout {
             return $page_content;
         }
         
+        // Get page title for display
+        $page_title = '';
+        if ($is_authenticated) {
+            // Get title from route or WordPress
+            $route_type = WP_Tran_Routes::get_current_route_type();
+            if ($route_type) {
+                $routes = WP_Tran_Routes::get_routes();
+                if (isset($routes[$route_type]['title'])) {
+                    $page_title = $routes[$route_type]['title'];
+                }
+            }
+            
+            // Fallback to WordPress title
+            if (empty($page_title)) {
+                $page_title = get_the_title();
+            }
+            
+            // Create H1 element
+            if (!empty($page_title)) {
+                $page_title = '<h1 class="wptran-page-title" style="text-align: left; margin: 0 0 20px 0; width: 100%;">' . esc_html($page_title) . '</h1>';
+            }
+        }
+        
         // If authenticated, show with navigation
         if ($position === 'left') {
             // Left navigation: wrap everything in flex container
-            return '<div class="wptran-page-wrapper">' . $navigation . '<div class="wptran-page-content">' . $page_content . '</div></div>';
+            // H1 goes at the top of the content area
+            return '<div class="wptran-page-wrapper">' . $navigation . '<div class="wptran-page-content">' . $page_title . $page_content . '</div></div>';
         } else {
-            // Top navigation: navigation above content
-            return $navigation . $page_content;
+            // Top navigation: navigation above content, title above content
+            return $navigation . $page_title . $page_content;
         }
     }
 }

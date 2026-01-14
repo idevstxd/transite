@@ -21,7 +21,7 @@ class WP_Tran_Routes {
      */
     private static $routes = array(
         'dashboard' => array(
-            'slug' => 'portal',
+            'slug' => '', // Empty slug for base route
             'title' => 'Customer Portal',
             'requires_auth' => false // Shows login if not authenticated
         ),
@@ -68,7 +68,22 @@ class WP_Tran_Routes {
         'esignature' => array(
             'slug' => 'e-signature',
             'title' => 'E-Signature',
-            'requires_auth' => true
+            'requires_auth' => false // Public - users sign before creating account
+        ),
+        'processing' => array(
+            'slug' => 'processing',
+            'title' => 'Processing Application',
+            'requires_auth' => false // Public - processing happens before login
+        ),
+        'application_error' => array(
+            'slug' => 'application-error',
+            'title' => 'Application Error',
+            'requires_auth' => false // Public - error page
+        ),
+        'application_denied' => array(
+            'slug' => 'application-denied',
+            'title' => 'Application Denied',
+            'requires_auth' => false // Public - denial page
         )
     );
     
@@ -80,6 +95,43 @@ class WP_Tran_Routes {
         add_filter('query_vars', array($this, 'add_query_vars'));
         add_action('template_redirect', array($this, 'handle_route'));
         add_action('wp', array($this, 'set_route_title'));
+        
+        // Use custom template for portal routes (priority 99 to run after theme checks)
+        add_filter('template_include', array($this, 'use_portal_template'), 99);
+        
+        // Flush rewrite rules if needed (check on admin init to avoid performance issues)
+        if (is_admin()) {
+            add_action('admin_init', array($this, 'maybe_flush_rewrite_rules'));
+        }
+    }
+    
+    /**
+     * Use custom template for portal routes
+     */
+    public function use_portal_template($template) {
+        $route_type = get_query_var('wptran_route');
+        
+        if (!empty($route_type) && isset(self::$routes[$route_type])) {
+            // Use our custom portal template
+            $portal_template = WPTRAN_PLUGIN_DIR . 'templates/page-portal.php';
+            if (file_exists($portal_template)) {
+                return $portal_template;
+            }
+        }
+        
+        return $template;
+    }
+    
+    /**
+     * Check if rewrite rules need to be flushed
+     */
+    public function maybe_flush_rewrite_rules() {
+        // Check if we need to flush rules
+        $should_flush = get_option('wptran_flush_rules_on_load', false);
+        if ($should_flush) {
+            delete_option('wptran_flush_rules_on_load');
+            self::flush_rewrite_rules();
+        }
     }
     
     /**
@@ -90,6 +142,12 @@ class WP_Tran_Routes {
         
         foreach (self::$routes as $route_type => $route_config) {
             $slug = $route_config['slug'];
+            
+            // Skip empty slugs (dashboard is handled by base route below)
+            if (empty($slug)) {
+                continue;
+            }
+            
             add_rewrite_rule(
                 "^$prefix/$slug/?$",
                 "index.php?wptran_route=$route_type",
@@ -97,7 +155,7 @@ class WP_Tran_Routes {
             );
         }
         
-        // Also add base portal route
+        // Add base portal route (for dashboard)
         add_rewrite_rule(
             "^$prefix/?$",
             "index.php?wptran_route=dashboard",
@@ -195,9 +253,34 @@ class WP_Tran_Routes {
         // Store route type for later use
         $wp_query->wptran_route_type = $route_type;
         
+        // Prevent shortlink errors by filtering shortlink functions
+        // WordPress tries to generate shortlinks for pages, but our virtual post causes errors
+        add_filter('get_shortlink', function($shortlink, $id, $context, $allow_slugs) use ($post) {
+            // If this is our virtual post, return empty to prevent errors
+            if ($id == $post->ID || ($id == 0 && isset($GLOBALS['post']) && isset($GLOBALS['post']->ID) && $GLOBALS['post']->ID == $post->ID)) {
+                return '';
+            }
+            return $shortlink;
+        }, 10, 4);
+        
+        // Also filter pre_get_shortlink to prevent errors
+        add_filter('pre_get_shortlink', function($shortlink, $id, $context, $allow_slugs) use ($post) {
+            // If this is our virtual post, return empty to prevent errors
+            if ($id == $post->ID || ($id == 0 && isset($GLOBALS['post']) && isset($GLOBALS['post']->ID) && $GLOBALS['post']->ID == $post->ID)) {
+                return '';
+            }
+            return $shortlink;
+        }, 10, 4);
+        
         // Add body class to help theme identify portal pages
-        add_filter('body_class', function($classes) {
+        add_filter('body_class', function($classes) use ($route_type) {
             $classes[] = 'wptran-portal-route';
+            // Add specific page type classes
+            if ($route_type === 'documents') {
+                $classes[] = 'wptran-documents-page';
+            } elseif ($route_type === 'esignature') {
+                $classes[] = 'wptran-esignature-page';
+            }
             return $classes;
         });
         
@@ -250,8 +333,12 @@ class WP_Tran_Routes {
     
     /**
      * Get route URL
+     * 
+     * @param string $route_type The route type (e.g., 'esignature', 'dashboard')
+     * @param array $query_args Optional query parameters to append to the URL
+     * @return string The full URL to the route
      */
-    public static function get_route_url($route_type) {
+    public static function get_route_url($route_type, $query_args = array()) {
         if (!isset(self::$routes[$route_type])) {
             return home_url('/');
         }
@@ -259,7 +346,19 @@ class WP_Tran_Routes {
         $prefix = self::$route_prefix;
         $slug = self::$routes[$route_type]['slug'];
         
-        return home_url("/$prefix/$slug/");
+        // For dashboard (empty slug), just use the prefix
+        if (empty($slug)) {
+            $url = home_url("/$prefix/");
+        } else {
+            $url = home_url("/$prefix/$slug/");
+        }
+        
+        // Add query parameters if provided
+        if (!empty($query_args) && is_array($query_args)) {
+            $url = add_query_arg($query_args, $url);
+        }
+        
+        return $url;
     }
     
     /**
@@ -290,6 +389,38 @@ class WP_Tran_Routes {
         $instance = new self();
         $instance->add_rewrite_rules();
         flush_rewrite_rules();
+    }
+    
+    /**
+     * Helper function for other plugins to get e-signature URL
+     * 
+     * @param array $args Optional parameters:
+     *   - 'appl_no' (int): Application number
+     *   - 'document_id' (int): Specific document ID to sign
+     *   - 'return_url' (string): URL to redirect after signing
+     *   - 'payment_method_id' (int): Payment method ID if applicable
+     * @return string URL to e-signature page
+     */
+    public static function get_esignature_url($args = array()) {
+        $query_args = array();
+        
+        if (!empty($args['appl_no'])) {
+            $query_args['appl_no'] = intval($args['appl_no']);
+        }
+        
+        if (!empty($args['document_id'])) {
+            $query_args['document_id'] = intval($args['document_id']);
+        }
+        
+        if (!empty($args['return_url'])) {
+            $query_args['return_url'] = esc_url_raw($args['return_url']);
+        }
+        
+        if (!empty($args['payment_method_id'])) {
+            $query_args['payment_method_id'] = intval($args['payment_method_id']);
+        }
+        
+        return self::get_route_url('esignature', $query_args);
     }
 }
 

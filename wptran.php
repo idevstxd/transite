@@ -22,7 +22,7 @@ define('WPTRAN_VERSION', '1.0.0');
 define('WPTRAN_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('WPTRAN_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('WPTRAN_PLUGIN_FILE', __FILE__);
-define('WPTRAN_API_BASE_URL', 'https://dev-platform-webapi.tdcapp.com');
+define('WPTRAN_API_BASE_URL', 'https://qa-platform-api.tdcapp.com');
 
 // Include required files
 require_once WPTRAN_PLUGIN_DIR . 'includes/class-wptran-database.php';
@@ -34,6 +34,7 @@ require_once WPTRAN_PLUGIN_DIR . 'includes/class-wptran-admin.php';
 require_once WPTRAN_PLUGIN_DIR . 'includes/class-wptran-frontend.php';
 require_once WPTRAN_PLUGIN_DIR . 'includes/class-wptran-frontend-layout.php';
 require_once WPTRAN_PLUGIN_DIR . 'includes/class-wptran-ajax.php';
+require_once WPTRAN_PLUGIN_DIR . 'includes/class-wptran-gravity-forms.php';
 
 /**
  * Main plugin class
@@ -86,8 +87,8 @@ class WP_Tran {
             update_option('wptran_api_base_url', WPTRAN_API_BASE_URL);
         }
         
-        // Initialize routes and flush rewrite rules
-        WP_Tran_Routes::flush_rewrite_rules();
+        // Mark that rewrite rules should be flushed on next load
+        update_option('wptran_flush_rules_on_load', true);
     }
     
     /**
@@ -118,6 +119,11 @@ class WP_Tran {
         
         new WP_Tran_Frontend();
         new WP_Tran_Ajax();
+        
+        // Initialize Gravity Forms integration (if Gravity Forms is active)
+        if (class_exists('GFAPI')) {
+            new WP_Tran_Gravity_Forms();
+        }
     }
 }
 

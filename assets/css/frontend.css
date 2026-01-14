@@ -101,13 +101,15 @@
     align-items: center;
     margin-bottom: 20px;
     padding-bottom: 10px;
-    border-bottom: 2px solid;
-    border-bottom-color: var(--wp--preset--color--accent, #0073aa);
+    border-bottom: none !important;
+    text-decoration: none !important;
 }
 
 .wptran-summary-title {
     margin: 0;
     color: #333;
+    border-bottom: none !important;
+    text-decoration: none !important;
 }
 
 .wptran-section-header {
@@ -118,7 +120,8 @@
     margin-top: 20px;
     margin-bottom: 10px;
     padding-bottom: 5px;
-    border-bottom: 1px solid #ddd;
+    border-bottom: none !important;
+    text-decoration: none !important;
 }
 
 .wptran-section-header:first-of-type {
@@ -397,8 +400,35 @@ body.wptran-nav-left .wptran-page-content .entry-header,
 body.wptran-nav-left .wptran-page-content .page-header,
 body.wptran-nav-left .wptran-page-content header,
 body.wptran-nav-left .wptran-page-content h1 {
-    display: block;
-    margin-top: 0;
+    border: none !important;
+    border-bottom: none !important;
+    text-decoration: none !important;
+    /* Theme handles all other styles - no overrides */
+}
+
+/* Remove underlines, borders, and horizontal rules from all headings in portal */
+/* Let theme/customizer handle all other heading styles (font-size, font-weight, color, etc.) */
+.wptran-page-content.entry-content h1,
+.wptran-page-content.entry-content h2,
+.wptran-page-content.entry-content h3,
+.wptran-page-content.entry-content h4,
+.wptran-page-content.entry-content h5,
+.wptran-page-content.entry-content h6 {
+    border-bottom: none !important;
+    text-decoration: none !important;
+    border: none !important;
+    /* Theme/customizer styles will apply naturally - don't override fonts */
+}
+
+/* Remove horizontal rules and borders after headings */
+.wptran-page-content h1 + hr,
+.wptran-page-content h2 + hr,
+.wptran-page-content h3 + hr,
+.wptran-page-content h1::after,
+.wptran-page-content h2::after,
+.wptran-page-content h3::after {
+    display: none !important;
+    content: none !important;
 }
 
 .wptran-nav-menu {
@@ -428,17 +458,20 @@ body.wptran-nav-left .wptran-page-content h1 {
 .wptran-nav-link {
     display: block;
     text-decoration: none;
-    color: #333;
+    color: #333 !important;
     padding: 8px 12px;
+    background: transparent !important;
 }
 
 .wptran-nav-link:hover {
-    color: var(--wp--preset--color--accent, #0073aa);
+    color: var(--wp--preset--color--accent, #0073aa) !important;
+    background: transparent !important;
 }
 
 .wptran-nav-item.wptran-active .wptran-nav-link {
     font-weight: bold;
-    color: var(--wp--preset--color--accent, #0073aa);
+    color: var(--wp--preset--color--accent, #0073aa) !important;
+    background: transparent !important;
 }
 
 .wptran-nav-link.wptran-logout-btn {
@@ -558,7 +591,7 @@ body {
 
 .wptran-account-summary-section {
     padding-bottom: 30px;
-    border-bottom: 1px solid #ddd;
+    /* Removed border-bottom */
 }
 
 .wptran-account-history-section h4 {
@@ -658,8 +691,8 @@ body {
     font-weight: bold;
     color: #333;
     padding-bottom: 10px;
-    border-bottom: 2px solid;
-    border-bottom-color: var(--wp--preset--color--accent, #0073aa);
+    border-bottom: none !important;
+    text-decoration: none !important;
 }
 
 .wptran-dashboard-cards {
@@ -1037,15 +1070,7 @@ body {
 }
 
 /* Page title styling */
-.wptran-page-title {
-    margin-top: 0;
-    margin-bottom: 20px;
-    font-size: 28px;
-    font-weight: bold;
-    color: #333;
-    padding-bottom: 10px;
-    border-bottom: 2px solid #0073aa;
-}
+/* Removed - let theme handle page title styling */
 
 /* CRITICAL: Prevent Documents and E-Signature pages from affecting HEADER/FOOTER width */
 /* Only lock header and footer to 100% width - let content area use theme width */
@@ -1084,6 +1109,7 @@ body.wptran-esignature-page .site {
 
 /* Allow content area to use theme's normal width constraints */
 /* But prevent document content from causing it to shrink */
+/* Documents and esignature pages use same width constraints as other portal pages */
 body.wptran-documents-page .site-content,
 body.wptran-documents-page .content-area,
 body.wptran-documents-page .site-main,
@@ -1098,11 +1124,9 @@ body.wptran-esignature-page main,
 body.wptran-esignature-page article,
 body.wptran-esignature-page .entry-content,
 body.wptran-esignature-page #content {
-    min-width: 0 !important;
-    flex-shrink: 0 !important;
-    width: auto !important;
-    max-width: 100% !important;
-    /* Let theme handle width but prevent shrinking */
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
 }
 
 /* Document containers - simple overflow scroll */
@@ -1154,20 +1178,20 @@ body.wptran-esignature-page .wptran-document-text img {
 }
 
 /* Ensure page wrapper and content respect theme width but don't shrink */
+/* Documents and esignature pages should use same width as other pages */
 body.wptran-documents-page .wptran-page-wrapper,
 body.wptran-esignature-page .wptran-page-wrapper {
-    min-width: 0 !important;
-    flex-shrink: 0 !important;
-    width: auto !important;
-    max-width: 100% !important;
+    width: 100%;
+    max-width: var(--wptran-portal-max-width, 100%);
+    margin: 0 auto;
+    box-sizing: border-box;
 }
 
 body.wptran-documents-page .wptran-page-content,
 body.wptran-esignature-page .wptran-page-content {
-    min-width: 0 !important;
-    flex-shrink: 0 !important;
-    width: auto !important;
-    max-width: 100% !important;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
 }
 
 /* Document text - allow scrolling if wide */
@@ -1402,5 +1426,240 @@ body.wptran-esignature-page .wptran-document-text code {
     
     .wptran-contact-card {
         padding: 20px;
+    }
+}
+
+/* Processing Page Styles */
+.wptran-processing-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 400px;
+    padding: 40px 20px;
+    text-align: center;
+}
+
+.wptran-spinner {
+    border: 4px solid #f3f3f3;
+    border-top: 4px solid var(--wp--preset--color--accent, #0073aa);
+    border-radius: 50%;
+    width: 50px;
+    height: 50px;
+    animation: wptran-spin 1s linear infinite;
+    margin: 0 auto 20px;
+}
+
+.wptran-processing-message {
+    font-size: 18px;
+    color: #333;
+    margin: 0;
+    font-weight: 500;
+}
+
+.wptran-processing-message.error {
+    color: #d32f2f;
+}
+
+@keyframes wptran-spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* Error and Denied Page Styles */
+.wptran-error-page,
+.wptran-denied-page {
+    max-width: 600px;
+    margin: 40px auto;
+    padding: 40px;
+    text-align: center;
+}
+
+.wptran-error-icon,
+.wptran-denied-icon {
+    font-size: 4em;
+    margin-bottom: 20px;
+}
+
+.wptran-error-page h2,
+.wptran-denied-page h2 {
+    font-size: 2em;
+    margin-bottom: 15px;
+    color: #333;
+}
+
+.wptran-error-page p,
+.wptran-denied-page p {
+    font-size: 1.1em;
+    color: #666;
+    margin-bottom: 30px;
+}
+
+.wptran-denial-reasons {
+    background: #fff3cd;
+    border: 1px solid #ffc107;
+    border-radius: 4px;
+    padding: 20px;
+    margin: 20px 0;
+    text-align: left;
+}
+
+.wptran-denial-reasons h3 {
+    margin-top: 0;
+    color: #856404;
+}
+
+.wptran-denial-reasons ul {
+    margin: 10px 0 0 0;
+    padding-left: 20px;
+}
+
+.wptran-denial-reasons li {
+    margin-bottom: 8px;
+    color: #856404;
+}
+
+.wptran-error-actions,
+.wptran-denied-actions {
+    display: flex;
+    gap: 15px;
+    justify-content: center;
+    margin-top: 30px;
+}
+
+.wptran-button {
+    display: inline-block;
+    padding: 12px 24px;
+    background: var(--wp--preset--color--accent, #0073aa);
+    color: #fff;
+    text-decoration: none;
+    border-radius: 4px;
+    font-weight: 500;
+    transition: background 0.3s ease;
+}
+
+.wptran-button:hover {
+    background: var(--wp--preset--color--accent, #005a87);
+    color: #fff;
+}
+
+/* Processing status container (injected by JavaScript) */
+#wptran-processing-status {
+    text-align: center;
+    padding: 40px;
+    max-width: 600px;
+    margin: 40px auto;
+}
+
+#wptran-processing-status .wptran-spinner {
+    margin: 0 auto 20px;
+}
+
+/* Mobile Navigation Dropdown */
+.wptran-nav-mobile-selector {
+    display: none;
+}
+
+.wptran-nav-mobile-dropdown {
+    width: 100%;
+    padding: 12px;
+    font-size: 16px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    background: #fff;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23333' d='M6 9L1 4h10z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    padding-right: 40px;
+}
+
+.wptran-nav-mobile-dropdown:focus {
+    outline: none;
+    border-color: var(--wp--preset--color--accent, #0073aa);
+}
+
+/* Portal Template Styles */
+.wptran-portal-template {
+    width: 100%;
+    padding: 20px;
+    box-sizing: border-box;
+}
+
+.wptran-portal-template .site-main {
+    width: 100%;
+    max-width: 100%;
+    margin: 0 auto;
+}
+
+.wptran-portal-template .wptran-page-wrapper {
+    width: 100%;
+    max-width: var(--wptran-portal-max-width, 100%);
+    margin: 0 auto;
+    box-sizing: border-box;
+}
+
+/* Don't override width for documents/esignature pages - they have their own rules */
+body:not(.wptran-documents-page):not(.wptran-esignature-page) .wptran-portal-template .wptran-page-content {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+/* Page title - only remove borders, let theme handle everything else */
+/* H1 - Only remove borders, let theme handle EVERYTHING else */
+.wptran-page-title,
+.wptran-page-content.entry-content h1.wptran-page-title,
+.wptran-page-content h1.wptran-page-title {
+    border: none !important;
+    border-bottom: none !important;
+    text-decoration: none !important;
+    /* Theme handles all other styles - no overrides */
+}
+
+/* Center heading on login page (when not authenticated) */
+.wptran-login-page .wptran-login-title {
+    text-align: center !important;
+}
+
+/* Mobile Responsive Layout */
+@media (max-width: 768px) {
+    /* Show mobile dropdown, hide desktop menu */
+    .wptran-nav-mobile-selector {
+        display: block;
+        width: 100%;
+        margin-bottom: 20px;
+    }
+    
+    .wptran-navigation-left .wptran-nav-menu,
+    .wptran-navigation-top .wptran-nav-menu {
+        display: none;
+    }
+    
+    /* Make page wrapper stack vertically on mobile */
+    .wptran-page-wrapper {
+        flex-direction: column !important;
+        width: 100% !important;
+    }
+    
+    /* Navigation column becomes full width on mobile */
+    .wptran-navigation-left {
+        width: 100% !important;
+        margin-bottom: 20px;
+    }
+    
+    /* Content column becomes full width on mobile */
+    .wptran-page-content {
+        width: 100% !important;
+        margin-left: 0 !important;
+    }
+    
+    /* Top navigation also stacks on mobile */
+    .wptran-navigation-top {
+        width: 100% !important;
+        margin-bottom: 20px;
     }
 }

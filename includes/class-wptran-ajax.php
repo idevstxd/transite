@@ -597,15 +597,16 @@ class WP_Tran_Ajax {
             }
             
             // Additional profile fields (name, address)
-            // Note: These may not be supported by the API, but we'll accept them from the form
             if (isset($_POST['firstName'])) {
                 $profile_data['firstName'] = sanitize_text_field($_POST['firstName']);
             }
             if (isset($_POST['lastName'])) {
                 $profile_data['lastName'] = sanitize_text_field($_POST['lastName']);
             }
+            
+            // Address fields - use address1 (not address) to match API
             if (isset($_POST['address'])) {
-                $profile_data['address'] = sanitize_text_field($_POST['address']);
+                $profile_data['address1'] = sanitize_text_field($_POST['address']);
             }
             if (isset($_POST['city'])) {
                 $profile_data['city'] = sanitize_text_field($_POST['city']);
@@ -616,6 +617,38 @@ class WP_Tran_Ajax {
             if (isset($_POST['zipCode'])) {
                 $profile_data['zipCode'] = sanitize_text_field($_POST['zipCode']);
             }
+            
+            // Communication preferences
+            // jQuery sends nested objects with bracket notation (e.g., preferences[allowMarketingEmails])
+            $preferences = array();
+            
+            // Check if preferences is already an array (shouldn't happen with jQuery, but check anyway)
+            if (isset($_POST['preferences']) && is_array($_POST['preferences'])) {
+                $preferences = array(
+                    'allowMarketingEmails' => isset($_POST['preferences']['allowMarketingEmails']) ? filter_var($_POST['preferences']['allowMarketingEmails'], FILTER_VALIDATE_BOOLEAN) : false,
+                    'allowMarketingCalls' => isset($_POST['preferences']['allowMarketingCalls']) ? filter_var($_POST['preferences']['allowMarketingCalls'], FILTER_VALIDATE_BOOLEAN) : false,
+                    'allowMarketingTexts' => isset($_POST['preferences']['allowMarketingTexts']) ? filter_var($_POST['preferences']['allowMarketingTexts'], FILTER_VALIDATE_BOOLEAN) : false,
+                    'allowServicingTexts' => isset($_POST['preferences']['allowServicingTexts']) ? filter_var($_POST['preferences']['allowServicingTexts'], FILTER_VALIDATE_BOOLEAN) : false
+                );
+            } else {
+                // Parse bracket notation keys (jQuery serializes nested objects as preferences[key])
+                $pref_keys = array('allowMarketingEmails', 'allowMarketingCalls', 'allowMarketingTexts', 'allowServicingTexts');
+                foreach ($pref_keys as $key) {
+                    // Check bracket notation first (preferences[allowMarketingEmails])
+                    if (isset($_POST["preferences[{$key}]"])) {
+                        $preferences[$key] = filter_var($_POST["preferences[{$key}]"], FILTER_VALIDATE_BOOLEAN);
+                    }
+                    // Then check if it's at root level (shouldn't happen, but fallback)
+                    elseif (isset($_POST[$key])) {
+                        $preferences[$key] = filter_var($_POST[$key], FILTER_VALIDATE_BOOLEAN);
+                    } else {
+                        $preferences[$key] = false;
+                    }
+                }
+            }
+            
+            // Always include preferences object (even if all false)
+            $profile_data['preferences'] = $preferences;
             
             // Log what POST data we received
             WP_Tran_Database::log(
@@ -629,7 +662,12 @@ class WP_Tran_Ajax {
                     'has_lastName' => isset($_POST['lastName']),
                     'has_mobileNumber' => isset($_POST['mobileNumber']),
                     'has_phoneNumber' => isset($_POST['phoneNumber']),
-                    'has_address_fields' => isset($_POST['address']) || isset($_POST['city']) || isset($_POST['state'])
+                    'has_address' => isset($_POST['address']),
+                    'has_city' => isset($_POST['city']),
+                    'has_state' => isset($_POST['state']),
+                    'has_zipCode' => isset($_POST['zipCode']),
+                    'has_preferences' => isset($_POST['preferences']),
+                    'preferences_type' => isset($_POST['preferences']) ? gettype($_POST['preferences']) : 'not_set'
                 ),
                 false
             );
@@ -736,54 +774,11 @@ class WP_Tran_Ajax {
     }
     
     /**
-     * Get redirect URL after login - environment-agnostic
-     * Tries to find a protected page (like my-account) or uses home URL
+     * Get redirect URL after login - always redirect to /portal/
      */
     private function get_redirect_url_after_login() {
-        // Priority 1: Dashboard page (if exists)
-        $dashboard_page_id = get_option('wptran_dashboard_page_id');
-        if ($dashboard_page_id) {
-            $dashboard_url = get_permalink($dashboard_page_id);
-            if ($dashboard_url) {
-                return $dashboard_url;
-            }
-        }
-        
-        // Priority 2: Check if a redirect URL is explicitly set
-        $redirect_url = get_option('wptran_redirect_after_login', '');
-        
-        // If set and not empty, validate it's a valid URL for current site
-        if (!empty($redirect_url)) {
-            // Check if it's a relative URL or same domain
-            $parsed = parse_url($redirect_url);
-            $current_domain = parse_url(home_url(), PHP_URL_HOST);
-            
-            // If it's a relative URL or same domain, use it
-            if (empty($parsed['host']) || $parsed['host'] === $current_domain) {
-                // If relative, make it absolute
-                if (empty($parsed['host'])) {
-                    $redirect_url = home_url($redirect_url);
-                }
-                return $redirect_url;
-            }
-            // If it's a different domain (e.g., production URL in dev), ignore it and use auto-detection
-        }
-        
-        // Priority 3: Auto-detect: Try to find a protected page (like my-account)
-        $protected_pages = get_option('wptran_protected_pages', array());
-        
-        if (!empty($protected_pages)) {
-            // Use the first protected page as redirect target
-            $first_protected_id = $protected_pages[0];
-            $redirect_url = get_permalink($first_protected_id);
-            
-            if ($redirect_url) {
-                return $redirect_url;
-            }
-        }
-        
-        // Fallback: Use home URL (environment-agnostic)
-        return home_url();
+        // Always redirect to the portal dashboard
+        return WP_Tran_Routes::get_route_url('dashboard');
     }
     
     /**
@@ -1108,28 +1103,33 @@ class WP_Tran_Ajax {
             return;
         }
         
-        // Check authentication
-        $auth_check = $this->check_authentication();
-        if (!$auth_check['authenticated']) {
-            wp_send_json_error($auth_check);
-            return;
-        }
-        
-        $merchant_id = get_option('wptran_default_merchant_id');
-        $token = WP_Tran_Session::get('customer_token');
-        
         $appl_no = isset($_POST['appl_no']) ? intval($_POST['appl_no']) : 0;
-        $payment_type = isset($_POST['payment_type']) ? sanitize_text_field($_POST['payment_type']) : null;
-        $pdf_only = isset($_POST['pdf_only']) ? filter_var($_POST['pdf_only'], FILTER_VALIDATE_BOOLEAN) : false;
         
         if ($appl_no <= 0) {
             wp_send_json_error(array('message' => __('Application number is required.', 'wptran')));
             return;
         }
         
+        // For public e-signature flow, allow access without auth when appl_no is provided
+        // Check if user is authenticated (optional for public e-signature)
+        $is_authenticated = WP_Tran_Session::is_authenticated();
+        $token = null;
+        if ($is_authenticated) {
+        $token = WP_Tran_Session::get('customer_token');
+        }
+        
+        $merchant_id = get_option('wptran_default_merchant_id');
+        $payment_type = isset($_POST['payment_type']) ? sanitize_text_field($_POST['payment_type']) : null;
+        $pdf_only = isset($_POST['pdf_only']) ? filter_var($_POST['pdf_only'], FILTER_VALIDATE_BOOLEAN) : false;
+        
         try {
             $api_client = new WP_Tran_API_Client($merchant_id);
+            if ($token) {
             $api_client->set_token($token);
+            }
+            // Note: API call may fail if authentication is required by the API
+            // This is expected for public e-signature flow - the API will return an error
+            // which we'll handle gracefully
             
             $result = $api_client->get_documents($appl_no, $payment_type, $pdf_only);
             
@@ -1669,14 +1669,15 @@ class WP_Tran_Ajax {
             return;
         }
         
-        $auth_check = $this->check_authentication();
-        if (!$auth_check['authenticated']) {
-            wp_send_json_error($auth_check);
-            return;
+        // For public e-signature flow, allow access without auth
+        // Check if user is authenticated (optional for public e-signature)
+        $is_authenticated = WP_Tran_Session::is_authenticated();
+        $token = null;
+        if ($is_authenticated) {
+            $token = WP_Tran_Session::get('customer_token');
         }
         
         $merchant_id = get_option('wptran_default_merchant_id');
-        $token = WP_Tran_Session::get('customer_token');
         
         // Get signatures data
         $signatures_data = isset($_POST['signatures_data']) ? $_POST['signatures_data'] : array();
@@ -1699,7 +1700,12 @@ class WP_Tran_Ajax {
         
         try {
             $api_client = new WP_Tran_API_Client($merchant_id);
-            $api_client->set_token($token);
+            if ($token) {
+                $api_client->set_token($token);
+            }
+            // Note: API call may fail if authentication is required by the API
+            // This is expected for public e-signature flow - the API will return an error
+            // which we'll handle gracefully
             
             $result = $api_client->save_signatures($signatures_data, $payment_method_id, $is_military_personnel);
             
