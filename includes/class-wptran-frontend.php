@@ -231,6 +231,21 @@ class WP_Tran_Frontend {
         <div class="wptran-dashboard">
             <div class="wptran-loading"><?php _e('Loading dashboard...', 'wptran'); ?></div>
             <div class="wptran-dashboard-content" style="display: none;"></div>
+            
+            <!-- Loan Slider Section (Optional) -->
+            <div class="wptran-loan-slider-section" style="display: none;">
+                <h3><?php _e('Adjust Loan Amount', 'wptran'); ?></h3>
+                <div class="wptran-loan-slider-wrapper">
+                    <input type="range" class="wptran-loan-slider" min="0" max="0" step="100" value="0">
+                    <div class="wptran-loan-amount-display">$0</div>
+                </div>
+            </div>
+            
+            <!-- VIP Loan Application Section -->
+            <div class="wptran-vip-loan-section"></div>
+            
+            <!-- Pending Payment Arrangements Section -->
+            <div class="wptran-pending-payments-section"></div>
         </div>
         <?php
         return ob_get_clean();
@@ -259,6 +274,37 @@ class WP_Tran_Frontend {
                     <div class="wptran-history-content" style="display: none;"></div>
                 </div>
             </div>
+            
+            <!-- VIP Loan Application Section -->
+            <div class="wptran-vip-loan-section"></div>
+            
+            <!-- Pending Payment Arrangements Section -->
+            <div class="wptran-pending-payments-section"></div>
+            
+            <!-- Bank Modification Section -->
+            <div class="wptran-bank-modification-section">
+                <h3><?php _e('Bank Account Information', 'wptran'); ?></h3>
+                <form id="wptran-bank-modification-form" class="wptran-form">
+                    <div class="wptran-form-group">
+                        <label for="routing_number"><?php _e('Routing Number', 'wptran'); ?> *</label>
+                        <input type="text" id="routing_number" name="routing_number" maxlength="9" pattern="[0-9]{9}" required>
+                    </div>
+                    <div class="wptran-form-group">
+                        <label for="account_number"><?php _e('Account Number', 'wptran'); ?> *</label>
+                        <input type="text" id="account_number" name="account_number" maxlength="17" required>
+                    </div>
+                    <div class="wptran-form-group">
+                        <label for="account_type"><?php _e('Account Type', 'wptran'); ?> *</label>
+                        <select id="account_type" name="account_type" required>
+                            <option value=""><?php _e('Select Account Type', 'wptran'); ?></option>
+                            <option value="C"><?php _e('Checking', 'wptran'); ?></option>
+                            <option value="S"><?php _e('Savings', 'wptran'); ?></option>
+                        </select>
+                    </div>
+                    <div class="wptran-message"></div>
+                    <button type="submit" class="wptran-submit-btn"><?php _e('Update Bank Account', 'wptran'); ?></button>
+                </form>
+            </div>
         </div>
         <?php
         return ob_get_clean();
@@ -279,6 +325,22 @@ class WP_Tran_Frontend {
         <div class="wptran-payment">
             <div class="wptran-loading"><?php _e('Loading payment form...', 'wptran'); ?></div>
             <div class="wptran-payment-content" style="display: none;"></div>
+            
+            <!-- Paper Check Repayment Option -->
+            <div class="wptran-paper-check-option" style="display: none;">
+                <label>
+                    <input type="checkbox" name="paper_check_confirmed">
+                    <?php _e('I would like to receive paper checks as a repayment option', 'wptran'); ?>
+                </label>
+            </div>
+            
+            <!-- Same Day Funding Option -->
+            <div class="wptran-same-day-funding" style="display: none;">
+                <label>
+                    <input type="checkbox" name="same_day_funding">
+                    <?php _e('Enable Same Day Funding (if available)', 'wptran'); ?>
+                </label>
+            </div>
         </div>
         <?php
         return ob_get_clean();
@@ -464,6 +526,159 @@ class WP_Tran_Frontend {
                 <a href="<?php echo esc_url(home_url('/')); ?>" class="wptran-button">Return to Home</a>
                 <a href="<?php echo esc_url(WP_Tran_Routes::get_route_url('contact_us')); ?>" class="wptran-button">Contact Support</a>
             </div>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+    
+    /**
+     * Render create password page content
+     */
+    public function render_create_password_content() {
+        // Public page - no auth required
+        ob_start();
+        ?>
+        <div class="wptran-create-password">
+            <div class="wptran-create-password-form">
+                <form id="wptran-create-password-form" class="wptran-form">
+                    <div class="wptran-form-group">
+                        <label for="email"><?php _e('Email Address', 'wptran'); ?> *</label>
+                        <input type="email" id="email" name="email" required>
+                    </div>
+                    
+                    <div class="wptran-form-group">
+                        <label for="password"><?php _e('Password', 'wptran'); ?> *</label>
+                        <input type="password" id="password" name="password" required minlength="8">
+                        <small><?php _e('Password must be at least 8 characters long.', 'wptran'); ?></small>
+                    </div>
+                    
+                    <div class="wptran-form-group">
+                        <label for="confirm_password"><?php _e('Confirm Password', 'wptran'); ?> *</label>
+                        <input type="password" id="confirm_password" name="confirm_password" required minlength="8">
+                    </div>
+                    
+                    <div class="wptran-form-group">
+                        <label for="first_name"><?php _e('First Name', 'wptran'); ?></label>
+                        <input type="text" id="first_name" name="first_name">
+                    </div>
+                    
+                    <div class="wptran-form-group">
+                        <label for="last_name"><?php _e('Last Name', 'wptran'); ?></label>
+                        <input type="text" id="last_name" name="last_name">
+                    </div>
+                    
+                    <div class="wptran-2fa-section" style="display: none;">
+                        <h4><?php _e('Two-Factor Authentication', 'wptran'); ?></h4>
+                        <div class="wptran-form-group">
+                            <label for="phone_number_2fa"><?php _e('Phone Number', 'wptran'); ?></label>
+                            <input type="tel" id="phone_number_2fa" name="phone_number_2fa" maxlength="10">
+                        </div>
+                        <button type="button" id="wptran-send-otp-btn" class="wptran-button"><?php _e('Send OTP Code', 'wptran'); ?></button>
+                        <div class="wptran-form-group" style="display: none;" id="wptran-otp-verify-group">
+                            <label for="otp_code"><?php _e('Enter OTP Code', 'wptran'); ?></label>
+                            <input type="text" id="otp_code" name="otp_code" maxlength="6">
+                            <button type="button" id="wptran-verify-otp-btn" class="wptran-button"><?php _e('Verify OTP', 'wptran'); ?></button>
+                        </div>
+                    </div>
+                    
+                    <div class="wptran-message"></div>
+                    <button type="submit" class="wptran-submit-btn"><?php _e('Create Account', 'wptran'); ?></button>
+                </form>
+            </div>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+    
+    /**
+     * Render reset password page content
+     */
+    public function render_reset_password_content() {
+        // Public page - no auth required
+        ob_start();
+        ?>
+        <div class="wptran-reset-password">
+            <div class="wptran-reset-password-form">
+                <form id="wptran-reset-password-form" class="wptran-form">
+                    <div class="wptran-form-group">
+                        <label for="reset_email"><?php _e('Email Address', 'wptran'); ?> *</label>
+                        <input type="email" id="reset_email" name="email" required>
+                    </div>
+                    
+                    <div class="wptran-form-group">
+                        <label for="last4_ssn"><?php _e('Last 4 digits of SSN (optional)', 'wptran'); ?></label>
+                        <input type="text" id="last4_ssn" name="last4_ssn" maxlength="4" pattern="[0-9]{4}">
+                    </div>
+                    
+                    <div class="wptran-form-group">
+                        <label for="date_of_birth"><?php _e('Date of Birth (optional)', 'wptran'); ?></label>
+                        <input type="date" id="date_of_birth" name="date_of_birth">
+                    </div>
+                    
+                    <div class="wptran-2fa-section" style="display: none;">
+                        <h4><?php _e('Two-Factor Authentication', 'wptran'); ?></h4>
+                        <div class="wptran-form-group">
+                            <label for="reset_phone_number_2fa"><?php _e('Phone Number', 'wptran'); ?></label>
+                            <input type="tel" id="reset_phone_number_2fa" name="phone_number_2fa" maxlength="10">
+                        </div>
+                        <button type="button" id="wptran-reset-send-otp-btn" class="wptran-button"><?php _e('Send OTP Code', 'wptran'); ?></button>
+                        <div class="wptran-form-group" style="display: none;" id="wptran-reset-otp-verify-group">
+                            <label for="reset_otp_code"><?php _e('Enter OTP Code', 'wptran'); ?></label>
+                            <input type="text" id="reset_otp_code" name="otp_code" maxlength="6">
+                            <button type="button" id="wptran-reset-verify-otp-btn" class="wptran-button"><?php _e('Verify OTP', 'wptran'); ?></button>
+                        </div>
+                    </div>
+                    
+                    <div class="wptran-message"></div>
+                    <button type="submit" class="wptran-submit-btn"><?php _e('Send Reset Link', 'wptran'); ?></button>
+                </form>
+            </div>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+    
+    /**
+     * Render validate token page content (for password reset)
+     */
+    public function render_validate_token_content() {
+        // Public page - no auth required
+        $token = isset($_GET['token']) ? sanitize_text_field($_GET['token']) : '';
+        
+        ob_start();
+        ?>
+        <div class="wptran-validate-token">
+            <?php if (empty($token)) : ?>
+                <div class="wptran-error-message">
+                    <p><?php _e('No token provided. Please use the link from your email.', 'wptran'); ?></p>
+                    <a href="<?php echo esc_url(WP_Tran_Routes::get_route_url('reset_password')); ?>" class="wptran-button"><?php _e('Request New Reset Link', 'wptran'); ?></a>
+                </div>
+            <?php else : ?>
+                <div class="wptran-update-password-form">
+                    <form id="wptran-update-password-form" class="wptran-form">
+                        <input type="hidden" id="reset_token" name="token" value="<?php echo esc_attr($token); ?>">
+                        
+                        <div class="wptran-form-group">
+                            <label for="update_email"><?php _e('Email Address', 'wptran'); ?> *</label>
+                            <input type="email" id="update_email" name="email" required>
+                        </div>
+                        
+                        <div class="wptran-form-group">
+                            <label for="new_password"><?php _e('New Password', 'wptran'); ?> *</label>
+                            <input type="password" id="new_password" name="password" required minlength="6">
+                            <small><?php _e('Password must be at least 6 characters long.', 'wptran'); ?></small>
+                        </div>
+                        
+                        <div class="wptran-form-group">
+                            <label for="confirm_new_password"><?php _e('Confirm New Password', 'wptran'); ?> *</label>
+                            <input type="password" id="confirm_new_password" name="confirm_password" required minlength="6">
+                        </div>
+                        
+                        <div class="wptran-message"></div>
+                        <button type="submit" class="wptran-submit-btn"><?php _e('Update Password', 'wptran'); ?></button>
+                    </form>
+                </div>
+            <?php endif; ?>
         </div>
         <?php
         return ob_get_clean();
@@ -690,7 +905,10 @@ class WP_Tran_Frontend {
             'update_profile' => WP_Tran_Routes::get_route_url('update_profile'),
             'save_note' => WP_Tran_Routes::get_route_url('save_note'),
             'contact_us' => WP_Tran_Routes::get_route_url('contact_us'),
-            'esignature' => WP_Tran_Routes::get_route_url('esignature')
+            'esignature' => WP_Tran_Routes::get_route_url('esignature'),
+            'create_password' => WP_Tran_Routes::get_route_url('create_password'),
+            'reset_password' => WP_Tran_Routes::get_route_url('reset_password'),
+            'validate_token' => WP_Tran_Routes::get_route_url('validate_token')
         );
         
         wp_localize_script('wptran-frontend', 'wptran', array(

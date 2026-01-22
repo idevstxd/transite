@@ -67,6 +67,24 @@ class WP_Tran_Ajax {
         add_action('wp_ajax_wptran_save_signatures', array($this, 'handle_save_signatures'));
         add_action('wp_ajax_nopriv_wptran_save_signatures', array($this, 'handle_save_signatures'));
         
+        // 2FA and Authentication
+        add_action('wp_ajax_wptran_send_sms_otp', array($this, 'handle_send_sms_otp'));
+        add_action('wp_ajax_nopriv_wptran_send_sms_otp', array($this, 'handle_send_sms_otp'));
+        add_action('wp_ajax_wptran_verify_sms_otp', array($this, 'handle_verify_sms_otp'));
+        add_action('wp_ajax_nopriv_wptran_verify_sms_otp', array($this, 'handle_verify_sms_otp'));
+        add_action('wp_ajax_wptran_validate_email', array($this, 'handle_validate_email'));
+        add_action('wp_ajax_nopriv_wptran_validate_email', array($this, 'handle_validate_email'));
+        
+        // Registration and Password Reset
+        add_action('wp_ajax_wptran_register', array($this, 'handle_register'));
+        add_action('wp_ajax_nopriv_wptran_register', array($this, 'handle_register'));
+        add_action('wp_ajax_wptran_reset_password', array($this, 'handle_reset_password'));
+        add_action('wp_ajax_nopriv_wptran_reset_password', array($this, 'handle_reset_password'));
+        add_action('wp_ajax_wptran_validate_token', array($this, 'handle_validate_token'));
+        add_action('wp_ajax_nopriv_wptran_validate_token', array($this, 'handle_validate_token'));
+        add_action('wp_ajax_wptran_update_password', array($this, 'handle_update_password'));
+        add_action('wp_ajax_nopriv_wptran_update_password', array($this, 'handle_update_password'));
+        
         // Merchant actions (admin only)
         add_action('wp_ajax_wptran_create_merchant_token', array($this, 'handle_create_merchant_token'));
     }
@@ -1723,6 +1741,369 @@ class WP_Tran_Ajax {
             WP_Tran_Database::log($merchant_id, 'api_error', 'error', 'Exception in handle_save_signatures: ' . $e->getMessage(), array(), false);
             wp_send_json_error(array(
                 'message' => __('An error occurred while saving signatures.', 'wptran'),
+                'error' => WP_DEBUG ? $e->getMessage() : null
+            ));
+        }
+    }
+    
+    /**
+     * Handle send SMS OTP
+     */
+    public function handle_send_sms_otp() {
+        check_ajax_referer('wptran_nonce', 'nonce');
+        
+        $phone_number = isset($_POST['phone_number']) ? sanitize_text_field($_POST['phone_number']) : '';
+        $client_context = isset($_POST['client_context']) ? sanitize_text_field($_POST['client_context']) : null;
+        $cust_id = isset($_POST['cust_id']) ? sanitize_text_field($_POST['cust_id']) : null;
+        
+        if (empty($phone_number)) {
+            wp_send_json_error(array(
+                'message' => __('Phone number is required.', 'wptran')
+            ));
+            return;
+        }
+        
+        $merchant_id = get_option('wptran_default_merchant_id');
+        $token = WP_Tran_Session::get('customer_token');
+        
+        try {
+            $api_client = new WP_Tran_API_Client($merchant_id);
+            if ($token) {
+                $api_client->set_token($token);
+            }
+            
+            $result = $api_client->send_sms_otp($phone_number, $client_context, $cust_id);
+            
+            if ($result['success']) {
+                wp_send_json_success(array(
+                    'message' => __('OTP code sent successfully.', 'wptran'),
+                    'data' => $result['data']
+                ));
+            } else {
+                wp_send_json_error(array(
+                    'message' => $result['error'] ?: __('Failed to send OTP code.', 'wptran')
+                ));
+            }
+        } catch (Exception $e) {
+            wp_send_json_error(array(
+                'message' => __('An error occurred while sending OTP.', 'wptran'),
+                'error' => WP_DEBUG ? $e->getMessage() : null
+            ));
+        }
+    }
+    
+    /**
+     * Handle verify SMS OTP
+     */
+    public function handle_verify_sms_otp() {
+        check_ajax_referer('wptran_nonce', 'nonce');
+        
+        $pin = isset($_POST['pin']) ? sanitize_text_field($_POST['pin']) : '';
+        $url = isset($_POST['url']) ? esc_url_raw($_POST['url']) : null;
+        $cust_id = isset($_POST['cust_id']) ? sanitize_text_field($_POST['cust_id']) : null;
+        $ew_sid = isset($_POST['ew_sid']) ? sanitize_text_field($_POST['ew_sid']) : null;
+        $pool = isset($_POST['pool']) ? sanitize_text_field($_POST['pool']) : null;
+        $mobile_number = isset($_POST['mobile_number']) ? sanitize_text_field($_POST['mobile_number']) : '';
+        
+        if (empty($pin)) {
+            wp_send_json_error(array(
+                'message' => __('OTP code is required.', 'wptran')
+            ));
+            return;
+        }
+        
+        $merchant_id = get_option('wptran_default_merchant_id');
+        $token = WP_Tran_Session::get('customer_token');
+        
+        try {
+            $api_client = new WP_Tran_API_Client($merchant_id);
+            if ($token) {
+                $api_client->set_token($token);
+            }
+            
+            $result = $api_client->verify_sms_otp($pin, $url, $cust_id, $ew_sid, $pool, $mobile_number);
+            
+            if ($result['success']) {
+                wp_send_json_success(array(
+                    'message' => __('OTP verified successfully.', 'wptran'),
+                    'data' => $result['data']
+                ));
+            } else {
+                wp_send_json_error(array(
+                    'message' => $result['error'] ?: __('Invalid OTP code.', 'wptran')
+                ));
+            }
+        } catch (Exception $e) {
+            wp_send_json_error(array(
+                'message' => __('An error occurred while verifying OTP.', 'wptran'),
+                'error' => WP_DEBUG ? $e->getMessage() : null
+            ));
+        }
+    }
+    
+    /**
+     * Handle validate email
+     */
+    public function handle_validate_email() {
+        check_ajax_referer('wptran_nonce', 'nonce');
+        
+        $email = isset($_POST['email']) ? sanitize_email($_POST['email']) : '';
+        
+        if (empty($email) || !is_email($email)) {
+            wp_send_json_error(array(
+                'message' => __('Please enter a valid email address.', 'wptran')
+            ));
+            return;
+        }
+        
+        $merchant_id = get_option('wptran_default_merchant_id');
+        $token = WP_Tran_Session::get('customer_token');
+        
+        try {
+            $api_client = new WP_Tran_API_Client($merchant_id);
+            if ($token) {
+                $api_client->set_token($token);
+            }
+            
+            $result = $api_client->validate_email($email);
+            
+            if ($result['success']) {
+                wp_send_json_success(array(
+                    'valid_email' => $result['valid_email'],
+                    'multi_user' => $result['multi_user'],
+                    'two_factor_enabled' => $result['two_factor_enabled'],
+                    'users' => $result['users'],
+                    'appl_no' => $result['appl_no'],
+                    'data' => $result['data']
+                ));
+            } else {
+                wp_send_json_error(array(
+                    'message' => $result['error'] ?: __('Failed to validate email.', 'wptran')
+                ));
+            }
+        } catch (Exception $e) {
+            wp_send_json_error(array(
+                'message' => __('An error occurred while validating email.', 'wptran'),
+                'error' => WP_DEBUG ? $e->getMessage() : null
+            ));
+        }
+    }
+    
+    /**
+     * Handle register (create account)
+     */
+    public function handle_register() {
+        check_ajax_referer('wptran_nonce', 'nonce');
+        
+        $email = isset($_POST['email']) ? sanitize_email($_POST['email']) : '';
+        $password = isset($_POST['password']) ? $_POST['password'] : '';
+        $confirm_password = isset($_POST['confirm_password']) ? $_POST['confirm_password'] : '';
+        $user_name = isset($_POST['user_name']) ? sanitize_text_field($_POST['user_name']) : null;
+        $first_name = isset($_POST['first_name']) ? sanitize_text_field($_POST['first_name']) : null;
+        $last_name = isset($_POST['last_name']) ? sanitize_text_field($_POST['last_name']) : null;
+        $customer_id = isset($_POST['customer_id']) ? intval($_POST['customer_id']) : null;
+        $cust_ssn = isset($_POST['cust_ssn']) ? sanitize_text_field($_POST['cust_ssn']) : null;
+        $dob = isset($_POST['dob']) ? sanitize_text_field($_POST['dob']) : null;
+        
+        if (empty($email) || !is_email($email)) {
+            wp_send_json_error(array(
+                'message' => __('Please enter a valid email address.', 'wptran')
+            ));
+            return;
+        }
+        
+        if (empty($password) || strlen($password) < 8) {
+            wp_send_json_error(array(
+                'message' => __('Password must be at least 8 characters long.', 'wptran')
+            ));
+            return;
+        }
+        
+        if ($password !== $confirm_password) {
+            wp_send_json_error(array(
+                'message' => __('Passwords do not match.', 'wptran')
+            ));
+            return;
+        }
+        
+        $merchant_id = get_option('wptran_default_merchant_id');
+        $token = WP_Tran_Session::get('customer_token');
+        
+        try {
+            $api_client = new WP_Tran_API_Client($merchant_id);
+            if ($token) {
+                $api_client->set_token($token);
+            }
+            
+            $result = $api_client->register($email, $password, $confirm_password, $user_name, $first_name, $last_name, $customer_id, $cust_ssn, $dob);
+            
+            if ($result['success']) {
+                wp_send_json_success(array(
+                    'message' => __('Account created successfully.', 'wptran'),
+                    'data' => $result['data']
+                ));
+            } else {
+                wp_send_json_error(array(
+                    'message' => $result['error'] ?: __('Failed to create account.', 'wptran')
+                ));
+            }
+        } catch (Exception $e) {
+            wp_send_json_error(array(
+                'message' => __('An error occurred while creating account.', 'wptran'),
+                'error' => WP_DEBUG ? $e->getMessage() : null
+            ));
+        }
+    }
+    
+    /**
+     * Handle reset password (initiate)
+     */
+    public function handle_reset_password() {
+        check_ajax_referer('wptran_nonce', 'nonce');
+        
+        $email = isset($_POST['email']) ? sanitize_email($_POST['email']) : '';
+        $last4_ssn = isset($_POST['last4_ssn']) ? sanitize_text_field($_POST['last4_ssn']) : null;
+        $date_of_birth = isset($_POST['date_of_birth']) ? sanitize_text_field($_POST['date_of_birth']) : null;
+        
+        if (empty($email) || !is_email($email)) {
+            wp_send_json_error(array(
+                'message' => __('Please enter a valid email address.', 'wptran')
+            ));
+            return;
+        }
+        
+        $merchant_id = get_option('wptran_default_merchant_id');
+        $token = WP_Tran_Session::get('customer_token');
+        
+        try {
+            $api_client = new WP_Tran_API_Client($merchant_id);
+            if ($token) {
+                $api_client->set_token($token);
+            }
+            
+            $result = $api_client->reset_password($email, $last4_ssn, $date_of_birth);
+            
+            if ($result['success']) {
+                wp_send_json_success(array(
+                    'message' => __('Password reset email sent. Please check your inbox.', 'wptran'),
+                    'token' => $result['token'],
+                    'data' => $result['data']
+                ));
+            } else {
+                wp_send_json_error(array(
+                    'message' => $result['error'] ?: __('Failed to initiate password reset.', 'wptran')
+                ));
+            }
+        } catch (Exception $e) {
+            wp_send_json_error(array(
+                'message' => __('An error occurred while resetting password.', 'wptran'),
+                'error' => WP_DEBUG ? $e->getMessage() : null
+            ));
+        }
+    }
+    
+    /**
+     * Handle validate token (for password reset)
+     */
+    public function handle_validate_token() {
+        check_ajax_referer('wptran_nonce', 'nonce');
+        
+        $token = isset($_POST['token']) ? sanitize_text_field($_POST['token']) : '';
+        
+        if (empty($token)) {
+            wp_send_json_error(array(
+                'message' => __('Token is required.', 'wptran')
+            ));
+            return;
+        }
+        
+        $merchant_id = get_option('wptran_default_merchant_id');
+        
+        try {
+            $api_client = new WP_Tran_API_Client($merchant_id);
+            // Token validation doesn't require customer token
+            
+            $result = $api_client->validate_token($token);
+            
+            if ($result['success']) {
+                wp_send_json_success(array(
+                    'valid' => $result['valid'],
+                    'token_state' => $result['token_state'],
+                    'email' => $result['email'],
+                    'data' => $result['data']
+                ));
+            } else {
+                wp_send_json_error(array(
+                    'message' => $result['error'] ?: __('Invalid or expired token.', 'wptran')
+                ));
+            }
+        } catch (Exception $e) {
+            wp_send_json_error(array(
+                'message' => __('An error occurred while validating token.', 'wptran'),
+                'error' => WP_DEBUG ? $e->getMessage() : null
+            ));
+        }
+    }
+    
+    /**
+     * Handle update password (after reset)
+     */
+    public function handle_update_password() {
+        check_ajax_referer('wptran_nonce', 'nonce');
+        
+        $email = isset($_POST['email']) ? sanitize_email($_POST['email']) : '';
+        $password = isset($_POST['password']) ? $_POST['password'] : '';
+        $last4_ssn = isset($_POST['last4_ssn']) ? sanitize_text_field($_POST['last4_ssn']) : null;
+        $date_of_birth = isset($_POST['date_of_birth']) ? sanitize_text_field($_POST['date_of_birth']) : null;
+        $confirm_password = isset($_POST['confirm_password']) ? $_POST['confirm_password'] : null;
+        $cust_id = isset($_POST['cust_id']) ? sanitize_text_field($_POST['cust_id']) : null;
+        
+        if (empty($email) || !is_email($email)) {
+            wp_send_json_error(array(
+                'message' => __('Please enter a valid email address.', 'wptran')
+            ));
+            return;
+        }
+        
+        if (empty($password) || strlen($password) < 6) {
+            wp_send_json_error(array(
+                'message' => __('Password must be at least 6 characters long.', 'wptran')
+            ));
+            return;
+        }
+        
+        if ($confirm_password && $password !== $confirm_password) {
+            wp_send_json_error(array(
+                'message' => __('Passwords do not match.', 'wptran')
+            ));
+            return;
+        }
+        
+        $merchant_id = get_option('wptran_default_merchant_id');
+        $token = WP_Tran_Session::get('customer_token');
+        
+        try {
+            $api_client = new WP_Tran_API_Client($merchant_id);
+            if ($token) {
+                $api_client->set_token($token);
+            }
+            
+            $result = $api_client->update_password($email, $password, $last4_ssn, $date_of_birth, $confirm_password, $cust_id);
+            
+            if ($result['success']) {
+                wp_send_json_success(array(
+                    'message' => __('Password updated successfully.', 'wptran'),
+                    'updated' => $result['updated'],
+                    'data' => $result['data']
+                ));
+            } else {
+                wp_send_json_error(array(
+                    'message' => $result['error'] ?: __('Failed to update password.', 'wptran')
+                ));
+            }
+        } catch (Exception $e) {
+            wp_send_json_error(array(
+                'message' => __('An error occurred while updating password.', 'wptran'),
                 'error' => WP_DEBUG ? $e->getMessage() : null
             ));
         }

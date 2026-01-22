@@ -84,6 +84,21 @@ class WP_Tran_Routes {
             'slug' => 'application-denied',
             'title' => 'Application Denied',
             'requires_auth' => false // Public - denial page
+        ),
+        'create_password' => array(
+            'slug' => 'create-password',
+            'title' => 'Create Password',
+            'requires_auth' => false // Public - account creation
+        ),
+        'reset_password' => array(
+            'slug' => 'reset-password',
+            'title' => 'Reset Password',
+            'requires_auth' => false // Public - password reset
+        ),
+        'validate_token' => array(
+            'slug' => 'validate-token',
+            'title' => 'Validate Token',
+            'requires_auth' => false // Public - token validation
         )
     );
     

@@ -6,6 +6,14 @@
     'use strict';
     
     // Utility function to escape HTML - must be at top level for all functions to access
+    /**
+     * Validate email address
+     */
+    function isValidEmail(email) {
+        var re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        return re.test(email);
+    }
+    
     function escapeHtml(text) {
         if (text === null || text === undefined) {
             return '';
@@ -2558,6 +2566,665 @@
             });
         }, 100);
     }
+    
+    /**
+     * Create Password Form Handler
+     */
+    $(document).on('submit', '#wptran-create-password-form', function(e) {
+        e.preventDefault();
+        var $form = $(this);
+        var $message = $form.find('.wptran-message');
+        var $submitBtn = $form.find('.wptran-submit-btn');
+        
+        $submitBtn.prop('disabled', true).text('Creating Account...');
+        $message.removeClass('wptran-success wptran-error').html('');
+        
+        var formData = {
+            action: 'wptran_register',
+            nonce: wptran.nonce,
+            email: $form.find('[name="email"]').val(),
+            password: $form.find('[name="password"]').val(),
+            confirm_password: $form.find('[name="confirm_password"]').val(),
+            first_name: $form.find('[name="first_name"]').val(),
+            last_name: $form.find('[name="last_name"]').val()
+        };
+        
+        $.ajax({
+            url: wptran.ajax_url,
+            type: 'POST',
+            data: formData,
+            success: function(response) {
+                if (response.success) {
+                    $message.addClass('wptran-success').html('Account created successfully! Redirecting...');
+                    setTimeout(function() {
+                        window.location.href = wptran.page_urls.dashboard;
+                    }, 1500);
+                } else {
+                    $message.addClass('wptran-error').html(response.data.message || 'Failed to create account');
+                }
+                $submitBtn.prop('disabled', false).text('Create Account');
+            },
+            error: function() {
+                $message.addClass('wptran-error').html('An error occurred. Please try again.');
+                $submitBtn.prop('disabled', false).text('Create Account');
+            }
+        });
+    });
+    
+    /**
+     * Send OTP for Account Creation
+     */
+    $(document).on('click', '#wptran-send-otp-btn', function() {
+        var $btn = $(this);
+        var $form = $('#wptran-create-password-form');
+        var phoneNumber = $form.find('[name="phone_number_2fa"]').val();
+        
+        if (!phoneNumber || phoneNumber.length !== 10) {
+            alert('Please enter a valid 10-digit phone number');
+            return;
+        }
+        
+        $btn.prop('disabled', true).text('Sending...');
+        
+        $.ajax({
+            url: wptran.ajax_url,
+            type: 'POST',
+            data: {
+                action: 'wptran_send_sms_otp',
+                nonce: wptran.nonce,
+                phone_number: phoneNumber
+            },
+            success: function(response) {
+                if (response.success) {
+                    $('#wptran-otp-verify-group').show();
+                    $btn.text('OTP Sent!');
+                } else {
+                    alert(response.data.message || 'Failed to send OTP');
+                    $btn.prop('disabled', false).text('Send OTP Code');
+                }
+            },
+            error: function() {
+                alert('An error occurred. Please try again.');
+                $btn.prop('disabled', false).text('Send OTP Code');
+            }
+        });
+    });
+    
+    /**
+     * Verify OTP for Account Creation
+     */
+    $(document).on('click', '#wptran-verify-otp-btn', function() {
+        var $btn = $(this);
+        var $form = $('#wptran-create-password-form');
+        var otpCode = $form.find('[name="otp_code"]').val();
+        var phoneNumber = $form.find('[name="phone_number_2fa"]').val();
+        
+        if (!otpCode) {
+            alert('Please enter the OTP code');
+            return;
+        }
+        
+        $btn.prop('disabled', true).text('Verifying...');
+        
+        $.ajax({
+            url: wptran.ajax_url,
+            type: 'POST',
+            data: {
+                action: 'wptran_verify_sms_otp',
+                nonce: wptran.nonce,
+                pin: otpCode,
+                mobile_number: phoneNumber
+            },
+            success: function(response) {
+                if (response.success) {
+                    $btn.text('Verified!').addClass('wptran-success');
+                    $form.find('.wptran-2fa-section').addClass('wptran-verified');
+                } else {
+                    alert(response.data.message || 'Invalid OTP code');
+                    $btn.prop('disabled', false).text('Verify OTP');
+                }
+            },
+            error: function() {
+                alert('An error occurred. Please try again.');
+                $btn.prop('disabled', false).text('Verify OTP');
+            }
+        });
+    });
+    
+    /**
+     * Reset Password Form Handler
+     */
+    $(document).on('submit', '#wptran-reset-password-form', function(e) {
+        e.preventDefault();
+        var $form = $(this);
+        var $message = $form.find('.wptran-message');
+        var $submitBtn = $form.find('.wptran-submit-btn');
+        
+        $submitBtn.prop('disabled', true).text('Sending...');
+        $message.removeClass('wptran-success wptran-error').html('');
+        
+        var formData = {
+            action: 'wptran_reset_password',
+            nonce: wptran.nonce,
+            email: $form.find('[name="email"]').val(),
+            last4_ssn: $form.find('[name="last4_ssn"]').val(),
+            date_of_birth: $form.find('[name="date_of_birth"]').val()
+        };
+        
+        $.ajax({
+            url: wptran.ajax_url,
+            type: 'POST',
+            data: formData,
+            success: function(response) {
+                if (response.success) {
+                    $message.addClass('wptran-success').html('Password reset email sent! Please check your inbox.');
+                } else {
+                    $message.addClass('wptran-error').html(response.data.message || 'Failed to send reset email');
+                }
+                $submitBtn.prop('disabled', false).text('Send Reset Link');
+            },
+            error: function() {
+                $message.addClass('wptran-error').html('An error occurred. Please try again.');
+                $submitBtn.prop('disabled', false).text('Send Reset Link');
+            }
+        });
+    });
+    
+    /**
+     * Send OTP for Password Reset
+     */
+    $(document).on('click', '#wptran-reset-send-otp-btn', function() {
+        var $btn = $(this);
+        var $form = $('#wptran-reset-password-form');
+        var phoneNumber = $form.find('[name="phone_number_2fa"]').val();
+        
+        if (!phoneNumber || phoneNumber.length !== 10) {
+            alert('Please enter a valid 10-digit phone number');
+            return;
+        }
+        
+        $btn.prop('disabled', true).text('Sending...');
+        
+        $.ajax({
+            url: wptran.ajax_url,
+            type: 'POST',
+            data: {
+                action: 'wptran_send_sms_otp',
+                nonce: wptran.nonce,
+                phone_number: phoneNumber
+            },
+            success: function(response) {
+                if (response.success) {
+                    $('#wptran-reset-otp-verify-group').show();
+                    $btn.text('OTP Sent!');
+                } else {
+                    alert(response.data.message || 'Failed to send OTP');
+                    $btn.prop('disabled', false).text('Send OTP Code');
+                }
+            },
+            error: function() {
+                alert('An error occurred. Please try again.');
+                $btn.prop('disabled', false).text('Send OTP Code');
+            }
+        });
+    });
+    
+    /**
+     * Verify OTP for Password Reset
+     */
+    $(document).on('click', '#wptran-reset-verify-otp-btn', function() {
+        var $btn = $(this);
+        var $form = $('#wptran-reset-password-form');
+        var otpCode = $form.find('[name="otp_code"]').val();
+        var phoneNumber = $form.find('[name="phone_number_2fa"]').val();
+        
+        if (!otpCode) {
+            alert('Please enter the OTP code');
+            return;
+        }
+        
+        $btn.prop('disabled', true).text('Verifying...');
+        
+        $.ajax({
+            url: wptran.ajax_url,
+            type: 'POST',
+            data: {
+                action: 'wptran_verify_sms_otp',
+                nonce: wptran.nonce,
+                pin: otpCode,
+                mobile_number: phoneNumber
+            },
+            success: function(response) {
+                if (response.success) {
+                    $btn.text('Verified!').addClass('wptran-success');
+                    $form.find('.wptran-2fa-section').addClass('wptran-verified');
+                } else {
+                    alert(response.data.message || 'Invalid OTP code');
+                    $btn.prop('disabled', false).text('Verify OTP');
+                }
+            },
+            error: function() {
+                alert('An error occurred. Please try again.');
+                $btn.prop('disabled', false).text('Verify OTP');
+            }
+        });
+    });
+    
+    /**
+     * Update Password Form Handler (after token validation)
+     */
+    $(document).on('submit', '#wptran-update-password-form', function(e) {
+        e.preventDefault();
+        var $form = $(this);
+        var $message = $form.find('.wptran-message');
+        var $submitBtn = $form.find('.wptran-submit-btn');
+        
+        $submitBtn.prop('disabled', true).text('Updating...');
+        $message.removeClass('wptran-success wptran-error').html('');
+        
+        var formData = {
+            action: 'wptran_update_password',
+            nonce: wptran.nonce,
+            token: $form.find('[name="token"]').val(),
+            email: $form.find('[name="email"]').val(),
+            password: $form.find('[name="password"]').val(),
+            confirm_password: $form.find('[name="confirm_password"]').val()
+        };
+        
+        $.ajax({
+            url: wptran.ajax_url,
+            type: 'POST',
+            data: formData,
+            success: function(response) {
+                if (response.success) {
+                    $message.addClass('wptran-success').html('Password updated successfully! Redirecting to login...');
+                    setTimeout(function() {
+                        window.location.href = wptran.page_urls.dashboard;
+                    }, 2000);
+                } else {
+                    $message.addClass('wptran-error').html(response.data.message || 'Failed to update password');
+                }
+                $submitBtn.prop('disabled', false).text('Update Password');
+            },
+            error: function() {
+                $message.addClass('wptran-error').html('An error occurred. Please try again.');
+                $submitBtn.prop('disabled', false).text('Update Password');
+            }
+        });
+    });
+    
+    /**
+     * Validate token on page load (for validate-token page)
+     */
+    if ($('#wptran-update-password-form').length && $('#reset_token').length) {
+        var token = $('#reset_token').val();
+        if (token) {
+            $.ajax({
+                url: wptran.ajax_url,
+                type: 'POST',
+                data: {
+                    action: 'wptran_validate_token',
+                    nonce: wptran.nonce,
+                    token: token
+                },
+                success: function(response) {
+                    if (response.success && response.data.valid) {
+                        // Pre-fill email if available
+                        if (response.data.email) {
+                            $('#update_email').val(response.data.email);
+                        }
+                    } else {
+                        $('.wptran-update-password-form').html('<div class="wptran-error-message"><p>Invalid or expired token. Please request a new reset link.</p><a href="' + wptran.page_urls.reset_password + '" class="wptran-button">Request New Reset Link</a></div>');
+                    }
+                },
+                error: function() {
+                    console.error('Failed to validate token');
+                }
+            });
+        }
+    }
+    
+    /**
+     * Check if 2FA is enabled and show 2FA section
+     */
+    $(document).on('blur', '#wptran-create-password-form [name="email"], #wptran-reset-password-form [name="email"]', function() {
+        var email = $(this).val();
+        if (!email || !isValidEmail(email)) {
+            return;
+        }
+        
+        var $form = $(this).closest('form');
+        var $2faSection = $form.find('.wptran-2fa-section');
+        
+        $.ajax({
+            url: wptran.ajax_url,
+            type: 'POST',
+            data: {
+                action: 'wptran_validate_email',
+                nonce: wptran.nonce,
+                email: email
+            },
+            success: function(response) {
+                if (response.success && response.data.two_factor_enabled) {
+                    $2faSection.show();
+                }
+            }
+        });
+    });
+    
+    /**
+     * Loan Slider functionality (for document loader/initial page)
+     */
+    function initLoanSlider() {
+        var $slider = $('.wptran-loan-slider');
+        if (!$slider.length) {
+            return;
+        }
+        
+        // Get account summary to determine loan limits
+        $.ajax({
+            url: wptran.ajax_url,
+            type: 'POST',
+            data: {
+                action: 'wptran_get_customer_summary',
+                nonce: wptran.nonce
+            },
+            success: function(response) {
+                if (response.success && response.data.accountConfig) {
+                    var config = response.data.accountConfig;
+                    var minAmount = config.minLoanAmount || 0;
+                    var maxAmount = config.maxloanAmount || 0;
+                    var increment = config.incrementLoanAmount || 100;
+                    var isEligible = config.isEligibleForDraw || false;
+                    var preApproved = response.data.accountHeader ? response.data.accountHeader.preApprovedAmount : 0;
+                    
+                    if (isEligible && maxAmount > 0) {
+                        $slider.attr('min', minAmount).attr('max', maxAmount).attr('step', increment);
+                        $slider.val(preApproved || minAmount);
+                        $('.wptran-loan-amount-display').text('$' + formatCurrency(preApproved || minAmount));
+                        $slider.on('input', function() {
+                            var amount = parseFloat($(this).val());
+                            $('.wptran-loan-amount-display').text('$' + formatCurrency(amount));
+                        });
+                    } else {
+                        $slider.closest('.wptran-loan-slider-section').hide();
+                    }
+                }
+            }
+        });
+    }
+    
+    /**
+     * Update application with loan amount (for loan slider)
+     */
+    $(document).on('change', '.wptran-loan-slider', function() {
+        var amount = parseFloat($(this).val());
+        if (!amount || amount <= 0) {
+            return;
+        }
+        
+        $.ajax({
+            url: wptran.ajax_url,
+            type: 'POST',
+            data: {
+                action: 'wptran_update_application',
+                nonce: wptran.nonce,
+                requested_draw_amount: amount
+            },
+            success: function(response) {
+                if (response.success) {
+                    console.log('Loan amount updated:', amount);
+                }
+            }
+        });
+    });
+    
+    /**
+     * VIP Loan Application Section
+     */
+    function loadVIPLoanApplication() {
+        $.ajax({
+            url: wptran.ajax_url,
+            type: 'POST',
+            data: {
+                action: 'wptran_get_customer_summary',
+                nonce: wptran.nonce
+            },
+            success: function(response) {
+                if (response.success && response.data.accountHeader) {
+                    var header = response.data.accountHeader;
+                    var vipLevel = header.vipLevelCode || 0;
+                    var vipDescription = header.vipLevelDescription || '';
+                    var isEligible = header.preApprovedAmount > 0;
+                    
+                    if (vipLevel > 0 || isEligible) {
+                        var $container = $('.wptran-vip-loan-section');
+                        if ($container.length) {
+                            var html = '<div class="wptran-vip-info">';
+                            if (vipLevel > 0) {
+                                html += '<h3>VIP Status: ' + escapeHtml(vipDescription) + '</h3>';
+                            }
+                            if (isEligible) {
+                                html += '<p>Pre-approved Amount: $' + formatCurrency(header.preApprovedAmount) + '</p>';
+                                html += '<a href="' + getPageUrl('post_transaction') + '" class="wptran-button">Apply for VIP Loan</a>';
+                            }
+                            html += '</div>';
+                            $container.html(html);
+                        }
+                    }
+                }
+            }
+        });
+    }
+    
+    /**
+     * Pending Payment Arrangements Section
+     */
+    function loadPendingPaymentArrangements() {
+        $.ajax({
+            url: wptran.ajax_url,
+            type: 'POST',
+            data: {
+                action: 'wptran_get_payment',
+                nonce: wptran.nonce,
+                payment_date: new Date().toISOString(),
+                payment_mode_code: 'A' // ACH
+            },
+            success: function(response) {
+                if (response.success && response.data) {
+                    var pendingACH = response.data.pendingACHTransactions || [];
+                    var pendingCard = response.data.pendingCardTransactions || [];
+                    var outstanding = response.data.outstandingPayments || [];
+                    
+                    if (pendingACH.length > 0 || pendingCard.length > 0 || outstanding.length > 0) {
+                        var $container = $('.wptran-pending-payments-section');
+                        if ($container.length) {
+                            var html = '<h3>Pending Payment Arrangements</h3>';
+                            
+                            if (pendingACH.length > 0) {
+                                html += '<div class="wptran-pending-ach"><h4>Pending ACH Payments</h4><ul>';
+                                pendingACH.forEach(function(tran) {
+                                    html += '<li>$' + formatCurrency(tran.amount) + ' - ' + formatDate(tran.effectiveDate) + '</li>';
+                                });
+                                html += '</ul></div>';
+                            }
+                            
+                            if (pendingCard.length > 0) {
+                                html += '<div class="wptran-pending-card"><h4>Pending Card Payments</h4><ul>';
+                                pendingCard.forEach(function(tran) {
+                                    html += '<li>$' + formatCurrency(tran.amount) + ' - ' + formatDate(tran.effectiveDate) + '</li>';
+                                });
+                                html += '</ul></div>';
+                            }
+                            
+                            if (outstanding.length > 0) {
+                                html += '<div class="wptran-outstanding-payments"><h4>Outstanding Payments</h4><ul>';
+                                outstanding.forEach(function(payment) {
+                                    html += '<li>Payment #' + payment.paymentNumber + ': $' + formatCurrency(payment.minPaymentDue) + ' due ' + formatDate(payment.paymentDueDate) + '</li>';
+                                });
+                                html += '</ul></div>';
+                            }
+                            
+                            $container.html(html);
+                        }
+                    }
+                }
+            }
+        });
+    }
+    
+    /**
+     * Bank Modification Section
+     */
+    function initBankModification() {
+        var $form = $('#wptran-bank-modification-form');
+        if (!$form.length) {
+            return;
+        }
+        
+        // Load current bank account info
+        $.ajax({
+            url: wptran.ajax_url,
+            type: 'POST',
+            data: {
+                action: 'wptran_get_customer_summary',
+                nonce: wptran.nonce
+            },
+            success: function(response) {
+                if (response.success && response.data.bankAccountInfo) {
+                    var bank = response.data.bankAccountInfo;
+                    $form.find('[name="routing_number"]').val(bank.routingNumber || '');
+                    $form.find('[name="account_number"]').val(bank.accountNumber ? '****' + bank.accountNumber.slice(-4) : '');
+                    $form.find('[name="account_type"]').val(bank.accountTypeCode || '');
+                }
+            }
+        });
+        
+        // Handle form submission
+        $form.on('submit', function(e) {
+            e.preventDefault();
+            var $submitBtn = $form.find('.wptran-submit-btn');
+            var $message = $form.find('.wptran-message');
+            
+            $submitBtn.prop('disabled', true).text('Updating...');
+            
+            // Use PostPayment with updateBankAccount=true
+            $.ajax({
+                url: wptran.ajax_url,
+                type: 'POST',
+                data: {
+                    action: 'wptran_post_payment',
+                    nonce: wptran.nonce,
+                    payment_mode_code: 'A',
+                    payment_type_code: 'M', // Minimum payment
+                    update_bank_account: true,
+                    routing_number: $form.find('[name="routing_number"]').val(),
+                    account_number: $form.find('[name="account_number"]').val(),
+                    account_type_code: $form.find('[name="account_type"]').val(),
+                    post_payments: [] // Empty array since we're just updating bank
+                },
+                success: function(response) {
+                    if (response.success) {
+                        $message.addClass('wptran-success').html('Bank account updated successfully!');
+                    } else {
+                        $message.addClass('wptran-error').html(response.data.message || 'Failed to update bank account');
+                    }
+                    $submitBtn.prop('disabled', false).text('Update Bank Account');
+                },
+                error: function() {
+                    $message.addClass('wptran-error').html('An error occurred. Please try again.');
+                    $submitBtn.prop('disabled', false).text('Update Bank Account');
+                }
+            });
+        });
+    }
+    
+    /**
+     * Paper Check Repayment Option
+     */
+    function initPaperCheckOption() {
+        $.ajax({
+            url: wptran.ajax_url,
+            type: 'POST',
+            data: {
+                action: 'wptran_get_customer_summary',
+                nonce: wptran.nonce
+            },
+            success: function(response) {
+                if (response.success && response.data.applicationFlags) {
+                    var isPaperCheckConfirmed = response.data.applicationFlags.isPaperCheckConfirmed || false;
+                    var $checkbox = $('.wptran-paper-check-option input[type="checkbox"]');
+                    if ($checkbox.length) {
+                        $checkbox.prop('checked', isPaperCheckConfirmed);
+                    }
+                }
+            }
+        });
+        
+        $('.wptran-paper-check-option input[type="checkbox"]').on('change', function() {
+            var isChecked = $(this).is(':checked');
+            // Note: There's no direct endpoint to update this flag
+            // This would need to be handled through the application process or admin
+            console.log('Paper check option changed:', isChecked);
+        });
+    }
+    
+    /**
+     * Same Day Funding Option
+     */
+    function initSameDayFunding() {
+        $.ajax({
+            url: wptran.ajax_url,
+            type: 'POST',
+            data: {
+                action: 'wptran_get_customer_summary',
+                nonce: wptran.nonce
+            },
+            success: function(response) {
+                if (response.success && response.data.accountConfig) {
+                    var allowSameDay = response.data.accountConfig.allowSameDayACH || false;
+                    var $checkbox = $('.wptran-same-day-funding input[type="checkbox"]');
+                    if ($checkbox.length) {
+                        $checkbox.prop('checked', allowSameDay);
+                        if (!allowSameDay) {
+                            $checkbox.closest('.wptran-same-day-funding').hide();
+                        }
+                    }
+                }
+            }
+        });
+    }
+    
+    /**
+     * Initialize all new features on document ready
+     */
+    $(document).ready(function() {
+        // Loan slider
+        initLoanSlider();
+        
+        // VIP Loan Application
+        if ($('.wptran-vip-loan-section').length) {
+            loadVIPLoanApplication();
+        }
+        
+        // Pending Payment Arrangements
+        if ($('.wptran-pending-payments-section').length) {
+            loadPendingPaymentArrangements();
+        }
+        
+        // Bank Modification
+        initBankModification();
+        
+        // Paper Check Option
+        if ($('.wptran-paper-check-option').length) {
+            initPaperCheckOption();
+        }
+        
+        // Same Day Funding
+        if ($('.wptran-same-day-funding').length) {
+            initSameDayFunding();
+        }
+    });
     
 })(jQuery);
 

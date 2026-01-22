@@ -212,7 +212,10 @@ class WP_Tran_Layout {
             'esignature' => 'render_esignature_content',
             'processing' => 'render_processing_content',
             'application_error' => 'render_application_error_content',
-            'application_denied' => 'render_application_denied_content'
+            'application_denied' => 'render_application_denied_content',
+            'create_password' => 'render_create_password_content',
+            'reset_password' => 'render_reset_password_content',
+            'validate_token' => 'render_validate_token_content'
         );
         
         if (!isset($content_methods[$page_type])) {

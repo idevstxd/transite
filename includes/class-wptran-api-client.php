@@ -1807,5 +1807,286 @@ class WP_Tran_API_Client {
         
         return true;
     }
+    
+    /**
+     * Send SMS OTP
+     * POST /api/v1/Communications/SendSMSOTP
+     */
+    public function send_sms_otp($phone_number, $client_context = null, $cust_id = null) {
+        $api_path = $this->get_api_path();
+        $endpoint = $api_path . '/Communications/SendSMSOTP';
+        
+        // Build query parameters
+        $params = array();
+        if ($phone_number) {
+            $params[] = 'phoneNumber=' . urlencode($phone_number);
+        }
+        if ($client_context) {
+            $params[] = 'clientContext=' . urlencode($client_context);
+        }
+        if ($cust_id) {
+            $params[] = 'CustId=' . urlencode($cust_id);
+        }
+        
+        if (!empty($params)) {
+            $endpoint .= '?' . implode('&', $params);
+        }
+        
+        $response = $this->request($endpoint, 'POST');
+        
+        if ($response['success']) {
+            return array(
+                'success' => true,
+                'data' => $response['data']
+            );
+        }
+        
+        return array(
+            'success' => false,
+            'error' => isset($response['data']['statusText']) ? $response['data']['statusText'] : 'Failed to send SMS OTP',
+            'code' => $response['code']
+        );
+    }
+    
+    /**
+     * Verify SMS OTP
+     * POST /api/v1/Communications/VerifySMSOTP
+     */
+    public function verify_sms_otp($pin, $url = null, $cust_id = null, $ew_sid = null, $pool = null, $mobile_number = '') {
+        $api_path = $this->get_api_path();
+        $endpoint = $api_path . '/Communications/VerifySMSOTP';
+        
+        // Build query parameters
+        $params = array();
+        if ($pin) {
+            $params[] = 'pin=' . urlencode($pin);
+        }
+        if ($url) {
+            $params[] = 'url=' . urlencode($url);
+        }
+        if ($cust_id) {
+            $params[] = 'CustId=' . urlencode($cust_id);
+        }
+        if ($ew_sid) {
+            $params[] = 'ewSID=' . urlencode($ew_sid);
+        }
+        if ($pool) {
+            $params[] = 'pool=' . urlencode($pool);
+        }
+        if ($mobile_number !== '') {
+            $params[] = 'mobileNumber=' . urlencode($mobile_number);
+        }
+        
+        if (!empty($params)) {
+            $endpoint .= '?' . implode('&', $params);
+        }
+        
+        $response = $this->request($endpoint, 'POST');
+        
+        if ($response['success']) {
+            return array(
+                'success' => true,
+                'data' => $response['data']
+            );
+        }
+        
+        return array(
+            'success' => false,
+            'error' => isset($response['data']['statusText']) ? $response['data']['statusText'] : 'Failed to verify SMS OTP',
+            'code' => $response['code']
+        );
+    }
+    
+    /**
+     * Register/Create Account
+     * POST /api/v1/Auth/Register
+     */
+    public function register($email, $password, $confirm_password, $user_name = null, $first_name = null, $last_name = null, $customer_id = null, $cust_ssn = null, $dob = null) {
+        $api_path = $this->get_api_path();
+        $endpoint = $api_path . '/Auth/Register';
+        
+        $data = array(
+            'email' => $email,
+            'password' => $password,
+            'confirmPassword' => $confirm_password
+        );
+        
+        if ($user_name) {
+            $data['userName'] = $user_name;
+        }
+        if ($first_name) {
+            $data['firstName'] = $first_name;
+        }
+        if ($last_name) {
+            $data['lastName'] = $last_name;
+        }
+        if ($customer_id) {
+            $data['customerId'] = $customer_id;
+        }
+        if ($cust_ssn) {
+            $data['custSSN'] = $cust_ssn;
+        }
+        if ($dob) {
+            $data['dob'] = $dob;
+        }
+        
+        $response = $this->request($endpoint, 'POST', $data);
+        
+        if ($response['success']) {
+            return array(
+                'success' => true,
+                'data' => $response['data']
+            );
+        }
+        
+        return array(
+            'success' => false,
+            'error' => isset($response['data']['statusDescription']) ? $response['data']['statusDescription'] : 'Failed to register account',
+            'code' => $response['code']
+        );
+    }
+    
+    /**
+     * Reset Password (Initiate)
+     * POST /api/v1/Auth/ResetPassword
+     */
+    public function reset_password($email, $last4_ssn = null, $date_of_birth = null) {
+        $api_path = $this->get_api_path();
+        $endpoint = $api_path . '/Auth/ResetPassword';
+        
+        $data = array(
+            'email' => $email
+        );
+        
+        if ($last4_ssn) {
+            $data['last4SSN'] = $last4_ssn;
+        }
+        if ($date_of_birth) {
+            $data['dateOfBirth'] = $date_of_birth;
+        }
+        
+        $response = $this->request($endpoint, 'POST', $data);
+        
+        if ($response['success']) {
+            return array(
+                'success' => true,
+                'token' => isset($response['data']['token']) ? $response['data']['token'] : null,
+                'data' => $response['data']
+            );
+        }
+        
+        return array(
+            'success' => false,
+            'error' => isset($response['data']['statusDescription']) ? $response['data']['statusDescription'] : 'Failed to reset password',
+            'code' => $response['code']
+        );
+    }
+    
+    /**
+     * Validate Token (for password reset)
+     * POST /api/v1/Auth/ValidateToken
+     */
+    public function validate_token($token) {
+        $api_path = $this->get_api_path();
+        $endpoint = $api_path . '/Auth/ValidateToken';
+        
+        $data = array(
+            'token' => $token
+        );
+        
+        $response = $this->request($endpoint, 'POST', $data);
+        
+        if ($response['success']) {
+            return array(
+                'success' => true,
+                'valid' => isset($response['data']['success']) ? $response['data']['success'] : false,
+                'token_state' => isset($response['data']['tokenState']) ? $response['data']['tokenState'] : null,
+                'email' => isset($response['data']['emailAddress']) ? $response['data']['emailAddress'] : null,
+                'data' => $response['data']
+            );
+        }
+        
+        return array(
+            'success' => false,
+            'error' => isset($response['data']['statusDescription']) ? $response['data']['statusDescription'] : 'Failed to validate token',
+            'code' => $response['code']
+        );
+    }
+    
+    /**
+     * Update Password (after reset token validation)
+     * POST /api/v1/Auth/UpdatePassword
+     */
+    public function update_password($email, $password, $last4_ssn = null, $date_of_birth = null, $confirm_password = null, $cust_id = null) {
+        $api_path = $this->get_api_path();
+        $endpoint = $api_path . '/Auth/UpdatePassword';
+        
+        $data = array(
+            'email' => $email,
+            'password' => $password
+        );
+        
+        if ($last4_ssn) {
+            $data['last4SSN'] = $last4_ssn;
+        }
+        if ($date_of_birth) {
+            $data['dateOfBirth'] = $date_of_birth;
+        }
+        if ($confirm_password) {
+            $data['confirmPassword'] = $confirm_password;
+        }
+        if ($cust_id) {
+            $data['custId'] = $cust_id;
+        }
+        
+        $response = $this->request($endpoint, 'POST', $data);
+        
+        if ($response['success']) {
+            return array(
+                'success' => true,
+                'updated' => isset($response['data']['updated']) ? $response['data']['updated'] : false,
+                'data' => $response['data']
+            );
+        }
+        
+        return array(
+            'success' => false,
+            'error' => isset($response['data']['statusDescription']) ? $response['data']['statusDescription'] : 'Failed to update password',
+            'code' => $response['code']
+        );
+    }
+    
+    /**
+     * Validate Email (check if email exists and 2FA status)
+     * POST /api/v1/Auth/ValidateEmail
+     */
+    public function validate_email($email_address) {
+        $api_path = $this->get_api_path();
+        $endpoint = $api_path . '/Auth/ValidateEmail';
+        
+        $data = array(
+            'emailAddress' => $email_address
+        );
+        
+        $response = $this->request($endpoint, 'POST', $data);
+        
+        if ($response['success']) {
+            return array(
+                'success' => true,
+                'valid_email' => isset($response['data']['validEmail']) ? $response['data']['validEmail'] : false,
+                'multi_user' => isset($response['data']['multiUser']) ? $response['data']['multiUser'] : false,
+                'two_factor_enabled' => isset($response['data']['twoFactorAuthenticationEnabled']) ? $response['data']['twoFactorAuthenticationEnabled'] : false,
+                'users' => isset($response['data']['users']) ? $response['data']['users'] : array(),
+                'appl_no' => isset($response['data']['applNo']) ? $response['data']['applNo'] : null,
+                'data' => $response['data']
+            );
+        }
+        
+        return array(
+            'success' => false,
+            'error' => isset($response['data']['statusDescription']) ? $response['data']['statusDescription'] : 'Failed to validate email',
+            'code' => $response['code']
+        );
+    }
 }
 
