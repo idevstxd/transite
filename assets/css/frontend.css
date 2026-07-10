@@ -36,7 +36,7 @@
 
 .wptran-submit-btn,
 .wptran-logout-btn {
-    background: var(--wp--preset--color--accent, #0073aa);
+    background: var(--wptran-accent);
     color: #fff;
     border: none;
     padding: 10px 20px;
@@ -47,7 +47,7 @@
 
 .wptran-submit-btn:hover,
 .wptran-logout-btn:hover {
-    background: var(--wp--preset--color--accent, #0073aa);
+    background: var(--wptran-accent);
     opacity: 0.85;
 }
 
@@ -77,6 +77,44 @@
 
 .wptran-already-logged-in {
     text-align: center;
+}
+
+.wptran-forgot-password-link {
+    margin-top: 8px;
+    text-align: right;
+}
+
+.wptran-forgot-password-link a {
+    color: var(--wptran-accent);
+    text-decoration: none;
+    font-size: 13px;
+}
+
+.wptran-forgot-password-link a:hover {
+    text-decoration: underline;
+}
+
+.wptran-login-footer {
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid #eee;
+    text-align: center;
+}
+
+.wptran-login-footer p {
+    margin: 0;
+    color: #666;
+    font-size: 14px;
+}
+
+.wptran-login-footer a {
+    color: var(--wptran-accent);
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.wptran-login-footer a:hover {
+    text-decoration: underline;
 }
 
 .wptran-customer-summary,
@@ -116,7 +154,7 @@
     grid-column: 1 / -1;
     font-size: 18px;
     font-weight: bold;
-    color: var(--wp--preset--color--accent, #0073aa);
+    color: var(--wptran-accent);
     margin-top: 20px;
     margin-bottom: 10px;
     padding-bottom: 5px;
@@ -142,7 +180,7 @@
     background: #f9f9f9;
     border-radius: 4px;
     border-left: 3px solid;
-    border-left-color: var(--wp--preset--color--accent, #0073aa);
+    border-left-color: var(--wptran-accent);
 }
 
 .wptran-summary-label {
@@ -174,7 +212,7 @@
 
 .wptran-summary-input:focus {
     outline: none;
-    border-color: var(--wp--preset--color--accent, #0073aa);
+    border-color: var(--wptran-accent);
     box-shadow: 0 0 0 2px rgba(0, 115, 170, 0.1);
 }
 
@@ -185,7 +223,7 @@
 
 .wptran-readonly-field {
     background: #f5f5f5;
-    border-left-color: var(--wp--preset--color--accent, #0073aa);
+    border-left-color: var(--wptran-accent);
 }
 
 .wptran-readonly-field .wptran-summary-value {
@@ -234,7 +272,7 @@
     padding: 8px;
     background: #f9f9f9;
     border-left: 3px solid;
-    border-left-color: var(--wp--preset--color--accent, #0073aa);
+    border-left-color: var(--wptran-accent);
 }
 
 .wptran-error-message {
@@ -455,6 +493,15 @@ body.wptran-nav-left .wptran-page-content h1 {
     list-style: none;
 }
 
+body.wptran-portal-production-nav .wptran-nav-item[data-production="0"],
+.wptran-nav-mode-production .wptran-nav-item[data-production="0"] {
+    display: none !important;
+}
+
+.wptran-nav-mode-production .wptran-nav-mobile-dropdown option[data-production="0"] {
+    display: none;
+}
+
 .wptran-nav-link {
     display: block;
     text-decoration: none;
@@ -464,13 +511,13 @@ body.wptran-nav-left .wptran-page-content h1 {
 }
 
 .wptran-nav-link:hover {
-    color: var(--wp--preset--color--accent, #0073aa) !important;
+    color: var(--wptran-accent) !important;
     background: transparent !important;
 }
 
 .wptran-nav-item.wptran-active .wptran-nav-link {
     font-weight: bold;
-    color: var(--wp--preset--color--accent, #0073aa) !important;
+    color: var(--wptran-accent) !important;
     background: transparent !important;
 }
 
@@ -616,7 +663,7 @@ body {
     padding: 20px;
     background: #f9f9f9;
     border-left: 3px solid;
-    border-left-color: var(--wp--preset--color--accent, #0073aa);
+    border-left-color: var(--wptran-accent);
     border-radius: 4px;
 }
 
@@ -642,7 +689,7 @@ body {
 }
 
 .wptran-table thead {
-    background: var(--wp--preset--color--accent, #0073aa);
+    background: var(--wptran-accent);
     color: #fff;
 }
 
@@ -741,7 +788,7 @@ body {
 .wptran-card-value {
     font-size: 32px;
     font-weight: bold;
-    color: var(--wp--preset--color--accent, #0073aa);
+    color: var(--wptran-accent);
     margin-bottom: 10px;
 }
 
@@ -778,6 +825,14 @@ body {
     font-size: 14px;
 }
 
+.wptran-card-list-meta {
+    display: block;
+    font-size: 11px;
+    color: #999;
+    margin-top: 4px;
+    clear: both;
+}
+
 .wptran-card-empty {
     color: #999;
     font-style: italic;
@@ -790,7 +845,7 @@ body {
 }
 
 .wptran-card-link {
-    color: var(--wp--preset--color--accent, #0073aa);
+    color: var(--wptran-accent);
     text-decoration: none;
     font-weight: 600;
     font-size: 14px;
@@ -798,14 +853,14 @@ body {
 }
 
 .wptran-card-link:hover {
-    color: var(--wp--preset--color--accent, #0073aa);
+    color: var(--wptran-accent);
     opacity: 0.85;
 }
 
 .wptran-card-button {
     display: inline-block;
     padding: 10px 20px;
-    background: var(--wp--preset--color--accent, #0073aa);
+    background: var(--wptran-accent);
     color: #fff;
     text-decoration: none;
     border-radius: 4px;
@@ -817,7 +872,7 @@ body {
 }
 
 .wptran-card-button:hover {
-    background: var(--wp--preset--color--accent, #0073aa);
+    background: var(--wptran-accent);
     opacity: 0.85;
     color: #fff;
 }
@@ -887,7 +942,7 @@ body {
     margin-bottom: 30px;
     padding: 20px;
     background: #f9f9f9;
-    border-left: 3px solid #0073aa;
+    border-left: 3px solid var(--wptran-accent);
     border-radius: 4px;
 }
 
@@ -903,7 +958,7 @@ body {
     color: #333;
     padding-bottom: 10px;
     border-bottom: 2px solid;
-    border-bottom-color: var(--wp--preset--color--accent, #0073aa);
+    border-bottom-color: var(--wptran-accent);
 }
 
 .wptran-documents-content,
@@ -951,7 +1006,7 @@ body {
     margin-bottom: 10px;
     background: #f9f9f9;
     border-left: 3px solid;
-    border-left-color: var(--wp--preset--color--accent, #0073aa);
+    border-left-color: var(--wptran-accent);
     width: 100%;
     max-width: 100%;
     box-sizing: border-box;
@@ -1037,7 +1092,7 @@ body {
     margin-bottom: 15px;
     background: #f9f9f9;
     border-left: 3px solid;
-    border-left-color: var(--wp--preset--color--accent, #0073aa);
+    border-left-color: var(--wptran-accent);
     border-radius: 4px;
 }
 
@@ -1107,9 +1162,7 @@ body.wptran-esignature-page .site {
     max-width: 100% !important;
 }
 
-/* Allow content area to use theme's normal width constraints */
-/* But prevent document content from causing it to shrink */
-/* Documents and esignature pages use same width constraints as other portal pages */
+/* Documents and esignature: force admin Portal Max Width (override theme) */
 body.wptran-documents-page .site-content,
 body.wptran-documents-page .content-area,
 body.wptran-documents-page .site-main,
@@ -1124,9 +1177,11 @@ body.wptran-esignature-page main,
 body.wptran-esignature-page article,
 body.wptran-esignature-page .entry-content,
 body.wptran-esignature-page #content {
-    width: 100%;
-    max-width: 100%;
-    box-sizing: border-box;
+    max-width: var(--wptran-portal-max-width, 100%) !important;
+    width: 100% !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+    box-sizing: border-box !important;
 }
 
 /* Document containers - simple overflow scroll */
@@ -1407,13 +1462,13 @@ body.wptran-esignature-page .wptran-document-text code {
 }
 
 .wptran-contact-card-value a {
-    color: var(--wp--preset--color--accent, #0073aa);
+    color: var(--wptran-accent);
     text-decoration: none;
     transition: color 0.3s ease;
 }
 
 .wptran-contact-card-value a:hover {
-    color: var(--wp--preset--color--accent, #0073aa);
+    color: var(--wptran-accent);
     text-decoration: underline;
 }
 
@@ -1442,7 +1497,7 @@ body.wptran-esignature-page .wptran-document-text code {
 
 .wptran-spinner {
     border: 4px solid #f3f3f3;
-    border-top: 4px solid var(--wp--preset--color--accent, #0073aa);
+    border-top: 4px solid var(--wptran-accent);
     border-radius: 50%;
     width: 50px;
     height: 50px;
@@ -1527,10 +1582,50 @@ body.wptran-esignature-page .wptran-document-text code {
     margin-top: 30px;
 }
 
+/* Reset Password Section */
+.wptran-reset-password-section {
+    margin-top: 30px;
+    padding: 20px;
+    background: #f9f9f9;
+    border-left: 3px solid var(--wptran-accent);
+    border-radius: 4px;
+}
+
+.wptran-reset-password-section h3 {
+    margin-top: 0;
+    margin-bottom: 10px;
+    font-size: 18px;
+    font-weight: bold;
+    color: #333;
+}
+
+.wptran-reset-password-section p {
+    margin-bottom: 15px;
+    color: #666;
+    line-height: 1.5;
+}
+
+.wptran-reset-password-btn {
+    display: inline-block;
+    padding: 10px 20px;
+    background: var(--wptran-accent);
+    color: #fff;
+    text-decoration: none;
+    border-radius: 4px;
+    transition: background 0.3s ease, opacity 0.3s ease;
+}
+
+.wptran-reset-password-btn:hover {
+    background: var(--wptran-accent);
+    opacity: 0.85;
+    color: #fff;
+    text-decoration: none;
+}
+
 .wptran-button {
     display: inline-block;
     padding: 12px 24px;
-    background: var(--wp--preset--color--accent, #0073aa);
+    background: var(--wptran-accent);
     color: #fff;
     text-decoration: none;
     border-radius: 4px;
@@ -1541,6 +1636,103 @@ body.wptran-esignature-page .wptran-document-text code {
 .wptran-button:hover {
     background: var(--wp--preset--color--accent, #005a87);
     color: #fff;
+}
+
+/* Loan Details Page Styles - respect admin Portal Max Width */
+.wptran-loan-details {
+    max-width: var(--wptran-portal-max-width, 100%);
+    margin: 0 auto;
+    padding: 20px;
+    box-sizing: border-box;
+}
+
+.wptran-loan-details-header {
+    margin-bottom: 30px;
+}
+
+.wptran-loan-details-header h2 {
+    margin: 0;
+    font-size: 24px;
+    color: #333;
+}
+
+.wptran-loan-document-section,
+.wptran-loan-payment-portal-section {
+    margin-bottom: 40px;
+    padding: 20px;
+    background: #f9f9f9;
+    border-radius: 4px;
+}
+
+.wptran-loan-document-section h3,
+.wptran-loan-payment-portal-section h3 {
+    margin-top: 0;
+    margin-bottom: 15px;
+    font-size: 18px;
+    color: #333;
+}
+
+.wptran-good-standing-payment-portal,
+.wptran-past-due-payment-portal {
+    padding: 20px;
+    background: #fff;
+    border-radius: 4px;
+}
+
+.wptran-review-summary {
+    background: #f0f0f0;
+    padding: 15px;
+    border-radius: 4px;
+    margin-bottom: 20px;
+}
+
+.wptran-review-summary h5 {
+    margin-top: 0;
+    margin-bottom: 10px;
+}
+
+.wptran-review-summary ul {
+    margin: 0;
+    padding-left: 20px;
+}
+
+.wptran-confirmation-success {
+    padding: 20px;
+    background: #d4edda;
+    border: 1px solid #c3e6cb;
+    border-radius: 4px;
+    color: #155724;
+}
+
+/* E-Signature Page Enhanced Styles */
+.wptran-esignature-section {
+    margin-bottom: 30px;
+    padding: 20px;
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+}
+
+.wptran-esignature-section h3 {
+    margin-top: 0;
+    margin-bottom: 15px;
+    font-size: 18px;
+    color: #333;
+    border-bottom: 2px solid var(--wptran-accent);
+    padding-bottom: 10px;
+}
+
+.wptran-vip-notice {
+    background: #fff3cd;
+    border: 1px solid #ffc107;
+    border-radius: 4px;
+    padding: 15px;
+    margin-bottom: 15px;
+}
+
+.wptran-vip-notice p {
+    margin: 0;
+    color: #856404;
 }
 
 /* Processing status container (injected by JavaScript) */
@@ -1579,25 +1771,37 @@ body.wptran-esignature-page .wptran-document-text code {
 
 .wptran-nav-mobile-dropdown:focus {
     outline: none;
-    border-color: var(--wp--preset--color--accent, #0073aa);
+    border-color: var(--wptran-accent);
 }
 
 /* Portal Template Styles */
+/* Constrain #primary / .content-area directly so theme cannot override (admin Portal Max Width) */
+#primary.wptran-portal-template,
+.content-area.wptran-portal-template,
+div.wptran-portal-template.content-area {
+    max-width: var(--wptran-portal-max-width, 100%) !important;
+    width: 100% !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+    box-sizing: border-box !important;
+}
+
 .wptran-portal-template {
-    width: 100%;
     padding: 20px;
     box-sizing: border-box;
 }
 
+/* Apply admin Portal Max Width to the main content area (all layouts: left nav, top nav, no nav) */
 .wptran-portal-template .site-main {
     width: 100%;
-    max-width: 100%;
+    max-width: var(--wptran-portal-max-width, 100%) !important;
     margin: 0 auto;
+    box-sizing: border-box;
 }
 
 .wptran-portal-template .wptran-page-wrapper {
     width: 100%;
-    max-width: var(--wptran-portal-max-width, 100%);
+    max-width: 100%; /* constrained by .site-main above */
     margin: 0 auto;
     box-sizing: border-box;
 }
@@ -1623,6 +1827,152 @@ body:not(.wptran-documents-page):not(.wptran-esignature-page) .wptran-portal-tem
 /* Center heading on login page (when not authenticated) */
 .wptran-login-page .wptran-login-title {
     text-align: center !important;
+}
+
+/* Document Loader Page Styles */
+.wptran-document-loader {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 40px 20px;
+}
+
+.wptran-document-loader-content {
+    background: #fff;
+    border-radius: 8px;
+    padding: 40px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+}
+
+.wptran-pre-approval-message {
+    font-size: 24px;
+    font-weight: 600;
+    color: #333;
+    margin-bottom: 20px;
+    text-align: center;
+}
+
+.wptran-slider-instructions {
+    text-align: center;
+    margin-bottom: 30px;
+    color: #666;
+}
+
+.wptran-slider-instructions p {
+    margin: 8px 0;
+    font-size: 16px;
+}
+
+.wptran-loan-slider-wrapper {
+    margin: 40px 0;
+}
+
+.wptran-slider-labels {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    font-weight: 600;
+    color: #333;
+}
+
+.wptran-loan-slider {
+    width: 100%;
+    height: 50px;
+    -webkit-appearance: none;
+    appearance: none;
+    background: linear-gradient(to right, #4CAF50 0%, #2196F3 100%);
+    border-radius: 25px;
+    outline: none;
+    margin: 20px 0;
+    cursor: pointer;
+}
+
+.wptran-loan-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 60px;
+    height: 60px;
+    background: #FF9800;
+    border-radius: 8px;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    position: relative;
+}
+
+.wptran-loan-slider::-webkit-slider-thumb::before,
+.wptran-loan-slider::-webkit-slider-thumb::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 0;
+    height: 0;
+    border-style: solid;
+}
+
+.wptran-loan-slider::-webkit-slider-thumb::before {
+    left: 8px;
+    border-width: 8px 6px 8px 0;
+    border-color: transparent #fff transparent transparent;
+}
+
+.wptran-loan-slider::-webkit-slider-thumb::after {
+    right: 8px;
+    border-width: 8px 0 8px 6px;
+    border-color: transparent transparent transparent #fff;
+}
+
+.wptran-loan-slider::-moz-range-thumb {
+    width: 60px;
+    height: 60px;
+    background: #FF9800;
+    border-radius: 8px;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    border: none;
+}
+
+.wptran-loan-amount-display {
+    text-align: center;
+    margin-top: 20px;
+    font-size: 20px;
+}
+
+.wptran-loan-amount-display .wptran-label {
+    color: #666;
+    margin-right: 10px;
+}
+
+.wptran-loan-amount-display .wptran-amount {
+    font-weight: 700;
+    color: #4CAF50;
+    font-size: 24px;
+}
+
+.wptran-proceed-button-wrapper {
+    text-align: center;
+    margin-top: 40px;
+}
+
+.wptran-proceed-btn {
+    background: #FF9800;
+    color: #fff;
+    border: none;
+    padding: 15px 40px;
+    font-size: 18px;
+    font-weight: 600;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.3s;
+    min-width: 250px;
+}
+
+.wptran-proceed-btn:hover {
+    background: #F57C00;
+}
+
+.wptran-proceed-btn:disabled {
+    background: #ccc;
+    cursor: not-allowed;
 }
 
 /* Mobile Responsive Layout */
@@ -1662,4 +2012,661 @@ body:not(.wptran-documents-page):not(.wptran-esignature-page) .wptran-portal-tem
         width: 100% !important;
         margin-bottom: 20px;
     }
+}
+
+/* Make a Payment – ensure same readable size as rest of site (no fine print) */
+.wptran-payment .wptran-payment-content,
+.wptran-payment .wptran-make-payment-wizard {
+    font-size: 16px;
+    line-height: 1.5;
+}
+/* Make a Payment wizard: left-aligned with page header, contained width (nav unchanged) */
+.wptran-payment .wptran-make-payment-wizard {
+    margin: 0;
+    padding: 0;
+}
+.wptran-wizard-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+.wptran-wizard-step-card {
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    background: #fff;
+    margin-bottom: 20px;
+    overflow: hidden;
+}
+.wptran-wizard-step-card:last-child {
+    margin-bottom: 0;
+}
+.wptran-wizard-step-card.wptran-step-locked {
+    opacity: 0.75;
+}
+.wptran-wizard-step-card.wptran-step-locked .wptran-wizard-step-header {
+    cursor: default;
+    color: #777;
+}
+.wptran-wizard-step-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 16px 20px;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.2s ease;
+    font-size: 16px;
+}
+.wptran-wizard-step-card:not(.wptran-step-locked) .wptran-wizard-step-header:hover {
+    background: #f8f9fa;
+}
+.wptran-wizard-step-card.wptran-step-locked .wptran-wizard-step-header:hover {
+    background: transparent;
+}
+.wptran-step-num {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: #e0e0e0;
+    color: #666;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    font-weight: 600;
+    flex-shrink: 0;
+}
+.wptran-wizard-step-card.wptran-step-current .wptran-step-num {
+    background: var(--wptran-accent);
+    color: #fff;
+}
+.wptran-wizard-step-card.wptran-step-complete .wptran-step-num {
+    background: #2e7d32;
+    color: #fff;
+}
+.wptran-step-title {
+    font-weight: 600;
+    font-size: 18px;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.wptran-step-summary {
+    font-size: 15px;
+    color: #555;
+    margin-left: auto;
+    padding-left: 16px;
+    max-width: 50%;
+    text-align: right;
+}
+.wptran-step-chevron {
+    width: 8px;
+    height: 8px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg);
+    margin-left: 10px;
+    flex-shrink: 0;
+    transition: transform 0.2s ease;
+}
+.wptran-wizard-step-header[aria-expanded="true"] .wptran-step-chevron {
+    transform: rotate(-135deg);
+}
+.wptran-wizard-step-body {
+    padding: 0 20px 20px;
+    padding-top: 0;
+    border-top: 1px solid #eee;
+}
+.wptran-wizard-step-body .wptran-form-group {
+    margin-top: 20px;
+}
+.wptran-wizard-step-body .wptran-form-group:first-child {
+    margin-top: 20px;
+}
+.wptran-wizard-step-body label {
+    font-size: 16px;
+    font-weight: bold;
+    color: #333;
+    display: block;
+    margin-bottom: 8px;
+}
+.wptran-wizard-panel .wptran-section-header {
+    margin-bottom: 15px;
+    font-size: 18px;
+}
+.wptran-wizard-hint {
+    font-size: 15px;
+    color: #555;
+    margin-top: 8px;
+    line-height: 1.5;
+}
+/* Match .wptran-summary-input / site form inputs: 15px font, comfortable height */
+.wptran-payment-type-select,
+.wptran-payment-date-input {
+    width: 100%;
+    max-width: 100%;
+    padding: 12px 14px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 16px;
+    line-height: 1.4;
+    min-height: 48px;
+    box-sizing: border-box;
+}
+.wptran-payment-method-display {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: 16px;
+}
+.wptran-payment-method-display .wptran-payment-method-summary {
+    color: #333;
+    font-weight: 600;
+}
+.wptran-wizard-actions {
+    margin-top: 24px;
+    display: flex;
+    gap: 15px;
+    flex-wrap: wrap;
+}
+.wptran-wizard-actions .wptran-wizard-back {
+    background: #6c757d;
+    color: #fff;
+    border: none;
+    padding: 12px 24px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 16px;
+}
+.wptran-wizard-actions .wptran-wizard-next,
+.wptran-wizard-actions .wptran-wizard-authorize {
+    background: var(--wptran-accent);
+    color: #fff;
+    border: none;
+    padding: 12px 24px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 16px;
+}
+.wptran-wizard-actions .wptran-wizard-authorize:hover,
+.wptran-wizard-actions .wptran-wizard-next:hover {
+    opacity: 0.9;
+}
+.wptran-review-summary {
+    border: 1px solid #e0e0e0;
+    border-radius: 6px;
+    padding: 20px;
+    margin-bottom: 20px;
+    background: #f9f9f9;
+    font-size: 16px;
+}
+.wptran-review-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 10px 0;
+    border-bottom: 1px solid #eee;
+    font-size: 16px;
+}
+.wptran-review-row:last-child {
+    border-bottom: none;
+}
+.wptran-review-label {
+    font-weight: bold;
+    color: #555;
+}
+.wptran-review-value {
+    color: #333;
+}
+.wptran-payment-wizard-message {
+    margin-top: 16px;
+    padding: 12px 16px;
+    border-radius: 4px;
+    font-size: 16px;
+}
+.wptran-payment-wizard-message.wptran-success {
+    background: #d4edda;
+    color: #155724;
+    border: 1px solid #c3e6cb;
+}
+.wptran-payment-wizard-message.wptran-error {
+    background: #f8d7da;
+    color: #721c24;
+    border: 1px solid #f5c6cb;
+}
+
+/* Payment method modal – same typography as rest of site (16px / 18px) */
+.wptran-modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 100000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    box-sizing: border-box;
+}
+.wptran-modal-backdrop {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0,0,0,0.5);
+}
+.wptran-modal-content {
+    position: relative;
+    background: #fff;
+    border-radius: 8px;
+    max-width: 500px;
+    width: 100%;
+    max-height: 90vh;
+    overflow: auto;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+}
+.wptran-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 24px;
+    border-bottom: 1px solid #eee;
+}
+.wptran-modal-header h3 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: bold;
+    color: #333;
+}
+.wptran-modal-close {
+    background: none;
+    border: none;
+    font-size: 24px;
+    line-height: 1;
+    cursor: pointer;
+    color: #666;
+    padding: 0 4px;
+}
+.wptran-modal-body {
+    padding: 20px 24px;
+    font-size: 16px;
+    line-height: 1.5;
+}
+.wptran-pci-notice {
+    font-size: 15px;
+    color: #555;
+    margin-bottom: 20px;
+    line-height: 1.5;
+}
+.wptran-payment-method-list {
+    margin-bottom: 20px;
+}
+.wptran-payment-method-option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    margin-bottom: 10px;
+    cursor: pointer;
+    font-size: 16px;
+}
+.wptran-payment-method-option:hover {
+    border-color: var(--wptran-accent);
+    background: #f8f9fa;
+}
+.wptran-payment-method-option input[type="radio"] {
+    margin: 0;
+}
+.wptran-no-methods {
+    color: #555;
+    font-size: 15px;
+    margin-bottom: 10px;
+}
+.wptran-payment-method-add {
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid #eee;
+}
+.wptran-add-method-hint {
+    font-size: 15px;
+    color: #666;
+    margin-top: 8px;
+}
+/* Payment method modal: section titles and add bank/card panels */
+.wptran-payment-method-modal-content .wptran-payment-method-section-title {
+    margin: 0 0 12px;
+    font-size: 16px;
+    font-weight: 600;
+    color: #333;
+}
+.wptran-payment-method-modal-content .wptran-payment-method-add-toggle {
+    cursor: pointer;
+    padding: 8px 0;
+    border-bottom: 1px solid #eee;
+    margin-top: 16px;
+}
+.wptran-payment-method-modal-content .wptran-payment-method-add-toggle:hover {
+    color: var(--wptran-accent);
+}
+.wptran-payment-method-modal-content .wptran-payment-method-list-section {
+    margin-bottom: 12px;
+}
+.wptran-payment-method-modal-content .wptran-payment-method-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.wptran-payment-method-modal-content .wptran-payment-method-option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid #eee;
+    border-radius: 6px;
+    cursor: pointer;
+}
+.wptran-payment-method-modal-content .wptran-payment-method-option:hover {
+    border-color: var(--wptran-accent);
+    background: #f8f9fa;
+}
+.wptran-payment-method-modal-content .wptran-payment-method-option input {
+    flex-shrink: 0;
+}
+.wptran-payment-method-modal-content .wptran-payment-method-label {
+    font-size: 16px;
+}
+.wptran-payment-method-modal-content .wptran-add-test-method-btn {
+    margin-right: 10px;
+    margin-bottom: 8px;
+}
+.wptran-payment-method-modal-content .wptran-payment-method-panel {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid #eee;
+}
+.wptran-payment-method-modal-content .wptran-payment-method-panel .wptran-form-group {
+    margin-bottom: 14px;
+}
+.wptran-payment-method-modal-content .wptran-payment-method-panel .wptran-form-group:last-of-type {
+    margin-bottom: 16px;
+}
+.wptran-payment-method-modal-content .wptran-input {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 16px;
+    box-sizing: border-box;
+}
+.wptran-payment-method-modal-content .wptran-form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+.wptran-payment-method-modal-content .wptran-checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: normal;
+    cursor: pointer;
+}
+.wptran-payment-method-modal-content .wptran-payment-method-add-links {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid #eee;
+}
+.wptran-payment-method-modal-content .wptran-payment-method-add-links .wptran-add-method-hint {
+    margin-bottom: 10px;
+}
+.wptran-payment-method-modal-content .wptran-add-profile-link {
+    display: inline-block;
+    margin-right: 10px;
+    margin-bottom: 8px;
+    text-decoration: none;
+}
+.wptran-modal-footer {
+    padding: 20px 24px;
+    border-top: 1px solid #eee;
+}
+.wptran-button-secondary {
+    background: #6c757d;
+    color: #fff;
+    border: none;
+    padding: 12px 24px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 16px;
+}
+.wptran-button-secondary:hover {
+    opacity: 0.9;
+}
+.wptran-modal-cancel {
+    background: #6c757d;
+    color: #fff;
+    border: none;
+    padding: 12px 24px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 16px;
+}
+
+/*
+ * /apply/ loads the Transite bundle (global Tailwind base) which can interact with
+ * Beaver Builder header rows. Reset accidental vertical borders on the theme header only.
+ */
+body.wptran-apply-page .fl-page > header.fl-builder-content,
+body.wptran-apply-page .fl-page > header.fl-builder-content .fl-row,
+body.wptran-apply-page .fl-page > header.fl-builder-content .fl-row-content-wrap,
+body.wptran-apply-page .fl-page > header.fl-builder-content .fl-col,
+body.wptran-apply-page .fl-page > header.fl-builder-content .fl-col-content,
+body.wptran-apply-page .fl-page > header.fl-builder-content .fl-module,
+body.wptran-apply-page .fl-page > header.fl-builder-content .fl-module-content {
+    border-left: none !important;
+    border-right: none !important;
+    box-shadow: none !important;
+}
+
+/*
+ * Lead capture [wptran_apply_lead] — typography tokens match apply-embed.css; control
+ * sizes are a compact variant (not full h-14/h-16) so hero embeds don’t feel oversized.
+ */
+.wptran-apply-lead {
+    --wptran-apply-lead-accent: var(--wptran-accent, var(--wp--preset--color--accent, #0073aa));
+    /* Same as transite-ux-src/src/styles/apply-embed.css (scoped so BB pages match #wptran-apply-root) */
+    --wptran-text-lead: 18px;
+    --wptran-text-body: 16px;
+    --wptran-text-meta: 14px;
+    --wptran-text-h2: 28px;
+    --wptran-text-h2-lg: 32px;
+    --wptran-text-display: 36px;
+
+    box-sizing: border-box;
+    max-width: min(100%, 64rem); /* max-w-5xl */
+    margin-left: auto;
+    margin-right: auto;
+    padding: 1rem 1rem; /* tighter than full apply section */
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: var(--wptran-text-body);
+    line-height: 1.5;
+    color: #0f172a; /* slate-900 */
+}
+
+@media (min-width: 1024px) {
+    .wptran-apply-lead {
+        padding: 1.25rem 1.5rem;
+    }
+}
+
+.wptran-apply-lead *,
+.wptran-apply-lead *::before,
+.wptran-apply-lead *::after {
+    box-sizing: border-box;
+}
+
+.wptran-apply-lead-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+@media (min-width: 1024px) {
+    .wptran-apply-lead-fields {
+        gap: 1.125rem;
+        margin-bottom: 1.125rem;
+    }
+}
+
+.wptran-apply-lead-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+}
+
+.wptran-apply-lead-field label {
+    display: block;
+    font-weight: 500;
+    font-size: var(--wptran-text-body);
+    line-height: 1.375;
+    color: #0f172a;
+    margin: 0;
+}
+
+.wptran-apply-lead-field .wptran-apply-lead-input-wrap {
+    position: relative;
+}
+
+.wptran-apply-lead-field .wptran-apply-lead-prefix {
+    position: absolute;
+    left: 0.625rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #64748b; /* slate-500 */
+    font-size: var(--wptran-text-body);
+    font-weight: 500;
+    pointer-events: none;
+    line-height: 1;
+}
+
+/* Compact control height; px-based so html { font-size: 62.5% } doesn’t balloon rem */
+.wptran-apply-lead-field input[type="email"],
+.wptran-apply-lead-field input[type="number"] {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 10px;
+    border: 1px solid #e2e8f0; /* border-slate-200 */
+    border-radius: calc(0.625rem - 2px); /* ~ rounded-md next to theme --radius */
+    background: #f3f3f5; /* --input-background in apply theme */
+    font-size: var(--wptran-text-body);
+    line-height: 1.25;
+    color: #0f172a;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+@media (min-width: 1024px) {
+    .wptran-apply-lead-field input[type="email"],
+    .wptran-apply-lead-field input[type="number"] {
+        min-height: 48px;
+        padding: 0 11px;
+    }
+
+    .wptran-apply-lead-field .wptran-apply-lead-prefix {
+        left: 0.6875rem;
+    }
+}
+
+.wptran-apply-lead-field input[type="number"].wptran-apply-lead-input--prefixed {
+    padding-left: 1.625rem;
+}
+
+@media (min-width: 1024px) {
+    .wptran-apply-lead-field input[type="number"].wptran-apply-lead-input--prefixed {
+        padding-left: 1.75rem;
+    }
+}
+
+.wptran-apply-lead-field input::placeholder {
+    color: #717182; /* muted-foreground */
+    opacity: 1;
+}
+
+.wptran-apply-lead-field input:focus {
+    outline: 2px solid var(--wptran-apply-lead-accent);
+    outline-offset: 0;
+    border-color: var(--wptran-apply-lead-accent);
+    background: #ffffff;
+}
+
+.wptran-apply-lead-hint {
+    margin: 0;
+    font-size: var(--wptran-text-meta);
+    line-height: 1.4;
+    color: #64748b; /* text-slate-500 */
+}
+
+.wptran-apply-lead-submit {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 0.875rem;
+    border: none;
+    border-radius: calc(0.625rem - 2px);
+    background: var(--wptran-apply-lead-accent);
+    color: #fff;
+    font-size: var(--wptran-text-body);
+    font-weight: 600;
+    line-height: 1.25;
+    cursor: pointer;
+    transition: opacity 0.15s ease;
+}
+
+@media (min-width: 1024px) {
+    .wptran-apply-lead-submit {
+        min-height: 48px;
+        padding: 0 1rem;
+    }
+}
+
+.wptran-apply-lead-submit:hover {
+    opacity: 0.88;
+}
+
+.wptran-apply-lead-submit:disabled {
+    background: #ccc;
+    color: #666;
+    cursor: not-allowed;
+    opacity: 1;
+}
+
+.wptran-apply-lead-signin {
+    display: block;
+    width: 100%;
+    margin-top: 0.875rem;
+    text-align: center;
+    font-size: var(--wptran-text-body);
+    font-weight: 500;
+    line-height: 1.4;
+    color: var(--wptran-apply-lead-accent);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    font-family: inherit;
+}
+
+.wptran-apply-lead-signin:hover {
+    opacity: 0.85;
+}
+
+a.wptran-apply-lead-signin {
+    display: inline-block;
+    width: 100%;
 }

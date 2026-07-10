@@ -24,7 +24,6 @@ class WP_Tran_Layout {
             'applications' => get_option('wptran_applications_page_id'),
             'documents' => get_option('wptran_documents_page_id'),
             'update_profile' => get_option('wptran_update_profile_page_id'),
-            'save_note' => get_option('wptran_save_note_page_id'),
             'contact_us' => get_option('wptran_contact_us_page_id'),
             'esignature' => get_option('wptran_esignature_page_id')
         );
@@ -65,7 +64,6 @@ class WP_Tran_Layout {
             'applications' => 'my-applications',
             'documents' => 'documents',
             'update_profile' => 'my-profile',
-            'save_note' => 'notes',
             'contact_us' => 'contact-support',
             'esignature' => 'e-signature',
             'processing' => 'processing',
@@ -92,6 +90,10 @@ class WP_Tran_Layout {
      * Check if current page is a dashboard page
      */
     public static function is_dashboard_page() {
+        $rt = WP_Tran_Routes::get_current_route_type();
+        if ($rt === 'apply') {
+            return false;
+        }
         // Check if this is a portal route
         if (WP_Tran_Routes::is_portal_route()) {
             return true;
@@ -102,6 +104,121 @@ class WP_Tran_Layout {
     }
     
     /**
+     * Route types shown in portal navigation when test mode is off.
+     */
+    public static function get_production_navigation_route_types() {
+        return array(
+            'dashboard',
+            'account_summary',
+            'payment',
+            'applications',
+            'documents',
+            'update_profile',
+        );
+    }
+
+    /**
+     * Route types shown in portal navigation when test mode is on (apply is excluded).
+     */
+    public static function get_test_navigation_route_types() {
+        return array(
+            'dashboard',
+            'account_summary',
+            'payment',
+            'post_transaction',
+            'applications',
+            'documents',
+            'update_profile',
+            'contact_us',
+            'loan_details',
+            'esignature',
+            'processing',
+            'document_loader',
+            'application_error',
+            'application_denied',
+            'create_password',
+            'reset_password',
+            'validate_token',
+        );
+    }
+
+    /**
+     * Whether portal pages should load with ?test=1.
+     */
+    public static function is_test_mode() {
+        return (string) get_option('wptran_test_mode', '0') === '1';
+    }
+
+    /**
+     * Strip ?test=1 from portal URLs when test mode is disabled.
+     */
+    public static function maybe_redirect_without_test_param() {
+        if (self::is_test_mode() || !WP_Tran_Routes::is_portal_route()) {
+            return;
+        }
+
+        if (!isset($_GET['test'])) {
+            return;
+        }
+
+        wp_safe_redirect(remove_query_arg('test'));
+        exit;
+    }
+
+    /**
+     * Build navigation items for the current test mode setting.
+     *
+     * @return array<string, array{url: string, label: string, production: bool}>
+     */
+    public static function get_navigation_pages() {
+        $routes = WP_Tran_Routes::get_routes();
+        $test_mode = self::is_test_mode();
+        $production_route_types = array_fill_keys(self::get_production_navigation_route_types(), true);
+        $route_types = self::get_test_navigation_route_types();
+
+        $route_labels = array(
+            'dashboard' => __('Dashboard', 'wptran'),
+            'account_summary' => __('Account', 'wptran'),
+            'payment' => __('Payments', 'wptran'),
+            'post_transaction' => __('Request Draw', 'wptran'),
+            'applications' => __('Applications', 'wptran'),
+            'documents' => __('Documents', 'wptran'),
+            'update_profile' => __('Profile', 'wptran'),
+            'contact_us' => __('Contact Support', 'wptran'),
+            'esignature' => __('E-Signature', 'wptran'),
+            'processing' => __('Processing Application', 'wptran'),
+            'document_loader' => __('Adjust Loan Amount', 'wptran'),
+            'application_error' => __('Application Error', 'wptran'),
+            'application_denied' => __('Application Denied', 'wptran'),
+            'create_password' => __('Create Password', 'wptran'),
+            'reset_password' => __('Reset Password', 'wptran'),
+            'validate_token' => __('Validate Token', 'wptran'),
+            'loan_details' => __('Loan Details', 'wptran'),
+        );
+
+        $dashboard_pages = array();
+        foreach ($route_types as $route_type) {
+            if (!isset($routes[$route_type])) {
+                continue;
+            }
+
+            $url = WP_Tran_Routes::get_route_url($route_type);
+            if ($test_mode) {
+                $url = add_query_arg('test', '1', $url);
+            }
+
+            $route_config = $routes[$route_type];
+            $dashboard_pages[$route_type] = array(
+                'url' => $url,
+                'label' => isset($route_labels[$route_type]) ? $route_labels[$route_type] : $route_config['title'],
+                'production' => isset($production_route_types[$route_type]),
+            );
+        }
+
+        return apply_filters('wptran_navigation_pages', $dashboard_pages, $test_mode);
+    }
+
+    /**
      * Render navigation HTML
      */
     public static function render_navigation() {
@@ -111,37 +228,15 @@ class WP_Tran_Layout {
         
         $position = get_option('wptran_navigation_position', 'top');
         $show_logout = get_option('wptran_navigation_show_logout', '1') === '1';
-        
-        // Get all routes
-        $routes = WP_Tran_Routes::get_routes();
-        
-        // Build navigation items from routes
-        $route_labels = array(
-            'dashboard' => __('Dashboard', 'wptran'),
-            'account_summary' => __('My Account', 'wptran'),
-            'payment' => __('Make Payment', 'wptran'),
-            'post_transaction' => __('Request Draw', 'wptran'),
-            'applications' => __('My Applications', 'wptran'),
-            'documents' => __('Documents', 'wptran'),
-            'update_profile' => __('My Profile', 'wptran'),
-            'save_note' => __('Notes', 'wptran'),
-            'contact_us' => __('Contact Support', 'wptran'),
-            'esignature' => __('E-Signature', 'wptran')
-        );
-        
-        $dashboard_pages = array();
-        foreach ($routes as $route_type => $route_config) {
-            $dashboard_pages[$route_type] = array(
-                'url' => WP_Tran_Routes::get_route_url($route_type),
-                'label' => isset($route_labels[$route_type]) ? $route_labels[$route_type] : $route_config['title']
-            );
-        }
+        $test_mode = self::is_test_mode();
+        $dashboard_pages = self::get_navigation_pages();
         
         $current_page_type = self::get_current_page_type();
+        $nav_mode_class = $test_mode ? 'wptran-nav-mode-test' : 'wptran-nav-mode-production';
         
         ob_start();
         ?>
-        <nav class="wptran-navigation wptran-navigation-<?php echo esc_attr($position); ?>">
+        <nav class="wptran-navigation wptran-navigation-<?php echo esc_attr($position); ?> <?php echo esc_attr($nav_mode_class); ?>" data-wptran-test-mode="<?php echo $test_mode ? '1' : '0'; ?>">
             <!-- Mobile Dropdown Selector -->
             <div class="wptran-nav-mobile-selector">
                 <select class="wptran-nav-mobile-dropdown">
@@ -150,7 +245,7 @@ class WP_Tran_Layout {
                         $is_active = ($current_page_type === $route_type);
                         $selected = $is_active ? 'selected' : '';
                     ?>
-                        <option value="<?php echo esc_url($page['url']); ?>" <?php echo $selected; ?>>
+                        <option value="<?php echo esc_url($page['url']); ?>" data-route-type="<?php echo esc_attr($route_type); ?>" data-production="<?php echo !empty($page['production']) ? '1' : '0'; ?>" <?php echo $selected; ?>>
                             <?php echo esc_html($page['label']); ?>
                         </option>
                     <?php endforeach; ?>
@@ -166,7 +261,7 @@ class WP_Tran_Layout {
                 <?php foreach ($dashboard_pages as $route_type => $page) : 
                     $is_active = ($current_page_type === $route_type);
                 ?>
-                    <li class="wptran-nav-item <?php echo $is_active ? 'wptran-active' : ''; ?>">
+                    <li class="wptran-nav-item <?php echo $is_active ? 'wptran-active' : ''; ?>" data-route-type="<?php echo esc_attr($route_type); ?>" data-production="<?php echo !empty($page['production']) ? '1' : '0'; ?>">
                         <a href="<?php echo esc_url($page['url']); ?>" class="wptran-nav-link">
                             <?php echo esc_html($page['label']); ?>
                         </a>
@@ -207,7 +302,6 @@ class WP_Tran_Layout {
             'applications' => 'render_applications_content',
             'documents' => 'render_documents_content',
             'update_profile' => 'render_update_profile_content',
-            'save_note' => 'render_save_note_content',
             'contact_us' => 'render_contact_us_content',
             'esignature' => 'render_esignature_content',
             'processing' => 'render_processing_content',
@@ -215,7 +309,9 @@ class WP_Tran_Layout {
             'application_denied' => 'render_application_denied_content',
             'create_password' => 'render_create_password_content',
             'reset_password' => 'render_reset_password_content',
-            'validate_token' => 'render_validate_token_content'
+            'validate_token' => 'render_validate_token_content',
+            'loan_details' => 'render_loan_details_content',
+            'document_loader' => 'render_document_loader_content'
         );
         
         if (!isset($content_methods[$page_type])) {
@@ -278,8 +374,17 @@ class WP_Tran_Layout {
             $content = '';
         }
         
-        // Processing, e-signature, and error pages are public - no navigation, no auth check
-        if (in_array($page_type, array('processing', 'esignature', 'application_error', 'application_denied'))) {
+        // Public flow pages - no navigation, no auth check
+        if (in_array($page_type, array(
+            'processing',
+            'document_loader',
+            'esignature',
+            'application_error',
+            'application_denied',
+            'create_password',
+            'reset_password',
+            'validate_token'
+        ))) {
             $page_content = self::render_content($page_type);
             return $page_content;
         }

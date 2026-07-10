@@ -156,12 +156,6 @@
 **Status:** ❌ **MISSING**
 - No endpoint found for settlement payment processing
 
-## Loan Details Page
-**Status:** ✅ **AVAILABLE**
-- `/api/v1/Account/GetSummary` - Get loan details
-- `/api/v1/Account/GetAccountHistory` - Get loan history
-- `/api/v1/Account/GetDocuments` - Get current loan documents
-
 ## Current Loan Document
 **Status:** ✅ **AVAILABLE**
 - `/api/v1/Account/GetDocuments` - Get documents with `pdfOnly` parameter
@@ -230,7 +224,7 @@
 ## Summary
 
 ### ✅ Fully Available (28 requirements)
-- Login, Create Password, 2FA, Reset Password, Esig, Marketing Preferences, Auto Origination, VIP Processes, Email/SMS Verification, Military Service, Electronic Signature, My Account, VIP Loan Application, Pending Payments, Loan Details, Payment Portal, Review/Authorize, Payment Confirmation, Preferences, Email, Phone Numbers, Marketing Calls/Texts
+- Login, Create Password, 2FA, Reset Password, Esig, Marketing Preferences, Auto Origination, VIP Processes, Email/SMS Verification, Military Service, Electronic Signature, My Account, VIP Loan Application, Pending Payments, Payment Portal, Review/Authorize, Payment Confirmation, Preferences, Email, Phone Numbers, Marketing Calls/Texts
 
 ### ⚠️ Partially Available (7 requirements)
 - Document Loader/Loan Slider (needs amount calculation)

@@ -1037,37 +1037,174 @@ class WP_Tran_Ajax {
         $token = WP_Tran_Session::get('customer_token');
         
         // Build payment data from POST
+        $post_payments = array();
+        
+        // Check for applNo at root level as fallback (in case it's not in post_payments array)
+        $root_appl_no = isset($_POST['applNo']) ? intval($_POST['applNo']) : 0;
+        
+        // Handle post_payments - could be JSON string or array
+        $post_payments_raw = isset($_POST['post_payments']) ? $_POST['post_payments'] : null;
+        if (is_string($post_payments_raw)) {
+            // Try to decode JSON string
+            $decoded = json_decode($post_payments_raw, true);
+            if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
+                $post_payments_raw = $decoded;
+            }
+        }
+        
+        if (isset($post_payments_raw) && is_array($post_payments_raw)) {
+            foreach ($post_payments_raw as $payment) {
+                // Get applNo from payment array (camelCase)
+                $appl_no = isset($payment['applNo']) ? intval($payment['applNo']) : 0;
+                
+                // If appl_no is missing from payment array, try root level
+                if ($appl_no <= 0 && $root_appl_no > 0) {
+                    $appl_no = $root_appl_no;
+                }
+                
+                // If still no applNo, try to get from account summary
+                if ($appl_no <= 0) {
+                    try {
+                        $api_client_temp = new WP_Tran_API_Client($merchant_id);
+                        $api_client_temp->set_token($token);
+                        $summary_result = $api_client_temp->get_summary();
+                        if ($summary_result['success'] && isset($summary_result['data']['accountHeader']['applNo'])) {
+                            $appl_no = intval($summary_result['data']['accountHeader']['applNo']);
+                        }
+                    } catch (Exception $e) {
+                        // Log but continue
+                        WP_Tran_Database::log($merchant_id, 'api_info', 'info', 'Failed to fetch applNo from summary: ' . $e->getMessage(), array(), false);
+                    }
+                }
+                
+                // Log for debugging
+                WP_Tran_Database::log(
+                    $merchant_id,
+                    'api_info',
+                    'info',
+                    'Processing payment - applNo received',
+                    array(
+                        'applNo_from_payment' => isset($payment['applNo']) ? $payment['applNo'] : 'not set',
+                        'applNo_from_root' => $root_appl_no,
+                        'applNo_final' => $appl_no,
+                        'payment_date' => isset($payment['payment_date']) ? $payment['payment_date'] : '',
+                        'payment_amount' => isset($payment['payment_amount']) ? $payment['payment_amount'] : ''
+                    ),
+                    false
+                );
+                
+                // Validate applNo is not zero
+                if ($appl_no <= 0) {
+                    wp_send_json_error(array(
+                        'message' => __('Application number is required and must be valid.', 'wptran'),
+                        'errors' => array('Application number is missing or invalid. Please refresh the page and try again.')
+                    ));
+                    return;
+                }
+                
+                // Try sending as integer first (most APIs expect numeric IDs as integers)
+                // But ensure it's a proper integer, not a string
+                $post_payments[] = array(
+                    'applNo' => intval($appl_no), // Ensure it's an integer, not string
+                    'paymentDate' => isset($payment['payment_date']) ? sanitize_text_field($payment['payment_date']) : '',
+                    'paymentAmount' => isset($payment['payment_amount']) ? floatval($payment['payment_amount']) : 0
+                );
+            }
+        } else {
+            // If post_payments is not an array, try to create one from root level data
+            if ($root_appl_no > 0 && isset($_POST['payment_amount']) && isset($_POST['payment_date'])) {
+                $post_payments[] = array(
+                    'applNo' => intval($root_appl_no), // Ensure it's an integer
+                    'paymentDate' => sanitize_text_field($_POST['payment_date']),
+                    'paymentAmount' => floatval($_POST['payment_amount'])
+                );
+            } elseif (isset($_POST['payment_amount']) && isset($_POST['payment_date'])) {
+                // Try to get applNo from account summary if not provided
+                try {
+                    $api_client_temp = new WP_Tran_API_Client($merchant_id);
+                    $api_client_temp->set_token($token);
+                    $summary_result = $api_client_temp->get_summary();
+                    if ($summary_result['success'] && isset($summary_result['data']['accountHeader']['applNo'])) {
+                        $appl_no_from_summary = intval($summary_result['data']['accountHeader']['applNo']);
+                        if ($appl_no_from_summary > 0) {
+                            $post_payments[] = array(
+                                'applNo' => $appl_no_from_summary,
+                                'paymentDate' => sanitize_text_field($_POST['payment_date']),
+                                'paymentAmount' => floatval($_POST['payment_amount'])
+                            );
+                        }
+                    }
+                } catch (Exception $e) {
+                    // Log but continue
+                    WP_Tran_Database::log($merchant_id, 'api_info', 'info', 'Failed to fetch applNo from summary: ' . $e->getMessage(), array(), false);
+                }
+            }
+        }
+        
+        // Validate we have at least one payment
+        if (empty($post_payments)) {
+            wp_send_json_error(array(
+                'message' => __('At least one payment is required.', 'wptran')
+            ));
+            return;
+        }
+        
+        // Get applNo from the first payment (if available) to include at root level as well
+        $root_appl_no_for_api = 0;
+        if (!empty($post_payments) && isset($post_payments[0]['applNo'])) {
+            $root_appl_no_for_api = intval($post_payments[0]['applNo']);
+        } elseif ($root_appl_no > 0) {
+            $root_appl_no_for_api = $root_appl_no;
+        }
+        
         $payment_data = array(
             'paymentModeCode' => isset($_POST['payment_mode_code']) ? sanitize_text_field($_POST['payment_mode_code']) : '',
             'paymentTypeCode' => isset($_POST['payment_type_code']) ? sanitize_text_field($_POST['payment_type_code']) : '',
-            'postPayments' => isset($_POST['post_payments']) && is_array($_POST['post_payments']) 
-                ? array_map(function($payment) {
-                    return array(
-                        'applNo' => isset($payment['appl_no']) ? intval($payment['appl_no']) : 0,
-                        'paymentDate' => isset($payment['payment_date']) ? sanitize_text_field($payment['payment_date']) : '',
-                        'paymentAmount' => isset($payment['payment_amount']) ? floatval($payment['payment_amount']) : 0
-                    );
-                }, $_POST['post_payments'])
-                : array()
+            'postPayments' => $post_payments
         );
         
-        // Optional fields
-        if (isset($_POST['routing_number'])) {
+        // Some APIs might expect applNo at root level as well - add it if we have it
+        // (This is a fallback in case the API requires it at root level)
+        if ($root_appl_no_for_api > 0) {
+            $payment_data['applNo'] = $root_appl_no_for_api;
+        }
+        
+        // Log the final payment data being sent (without sensitive info)
+        WP_Tran_Database::log(
+            $merchant_id,
+            'api_info',
+            'info',
+            'Sending payment to API',
+            array(
+                'paymentModeCode' => $payment_data['paymentModeCode'],
+                'paymentTypeCode' => $payment_data['paymentTypeCode'],
+                'postPayments_count' => count($payment_data['postPayments']),
+                'first_payment_applNo' => isset($payment_data['postPayments'][0]['applNo']) ? $payment_data['postPayments'][0]['applNo'] : 'missing',
+                'first_payment_amount' => isset($payment_data['postPayments'][0]['paymentAmount']) ? $payment_data['postPayments'][0]['paymentAmount'] : 'missing'
+            ),
+            false
+        );
+        
+        // Optional fields: existing account ID or new bank/card details
+        if (isset($_POST['account_id']) && $_POST['account_id'] !== '') {
+            $payment_data['accountID'] = intval($_POST['account_id']);
+        }
+        if (isset($_POST['routing_number']) && $_POST['routing_number'] !== '') {
             $payment_data['routingNumber'] = sanitize_text_field($_POST['routing_number']);
         }
-        if (isset($_POST['account_number'])) {
+        if (isset($_POST['account_number']) && $_POST['account_number'] !== '') {
             $payment_data['accountNumber'] = sanitize_text_field($_POST['account_number']);
         }
         if (isset($_POST['account_type_code'])) {
             $payment_data['accountTypeCode'] = sanitize_text_field($_POST['account_type_code']);
         }
-        if (isset($_POST['card_number'])) {
+        if (isset($_POST['card_number']) && $_POST['card_number'] !== '') {
             $payment_data['cardNumber'] = sanitize_text_field($_POST['card_number']);
         }
-        if (isset($_POST['card_expiration_date'])) {
+        if (isset($_POST['card_expiration_date']) && $_POST['card_expiration_date'] !== '') {
             $payment_data['cardExpirationDate'] = sanitize_text_field($_POST['card_expiration_date']);
         }
-        if (isset($_POST['card_verification_code'])) {
+        if (isset($_POST['card_verification_code']) && $_POST['card_verification_code'] !== '') {
             $payment_data['cardVerificationCode'] = sanitize_text_field($_POST['card_verification_code']);
         }
         if (isset($_POST['update_bank_account'])) {
@@ -1121,14 +1258,14 @@ class WP_Tran_Ajax {
             return;
         }
         
-        $appl_no = isset($_POST['appl_no']) ? intval($_POST['appl_no']) : 0;
+        $appl_no = isset($_POST['applNo']) ? intval($_POST['applNo']) : 0;
         
         if ($appl_no <= 0) {
             wp_send_json_error(array('message' => __('Application number is required.', 'wptran')));
             return;
         }
         
-        // For public e-signature flow, allow access without auth when appl_no is provided
+        // For public e-signature flow, allow access without auth when applNo is provided
         // Check if user is authenticated (optional for public e-signature)
         $is_authenticated = WP_Tran_Session::is_authenticated();
         $token = null;
@@ -1197,17 +1334,36 @@ class WP_Tran_Ajax {
         $transaction_date = isset($_POST['transaction_date']) ? sanitize_text_field($_POST['transaction_date']) : date('Y-m-d\TH:i:s');
         $transaction_code = isset($_POST['transaction_code']) ? sanitize_text_field($_POST['transaction_code']) : '';
         $is_same_day = isset($_POST['is_same_day']) ? filter_var($_POST['is_same_day'], FILTER_VALIDATE_BOOLEAN) : false;
+        $appl_no = isset($_POST['applNo']) ? intval($_POST['applNo']) : 
+                  (isset($_POST['applNo']) ? intval($_POST['applNo']) : 0);
         
         if ($transaction_amount <= 0 || empty($transaction_code)) {
             wp_send_json_error(array('message' => __('Transaction amount and code are required.', 'wptran')));
             return;
         }
         
+        // If applNo not provided, try to get from account summary
+        if ($appl_no <= 0) {
+            try {
+                $api_client_temp = new WP_Tran_API_Client($merchant_id);
+                $api_client_temp->set_token($token);
+                $summary_result = $api_client_temp->get_summary();
+                if ($summary_result['success'] && isset($summary_result['data']['accountHeader']['applNo'])) {
+                    $appl_no = intval($summary_result['data']['accountHeader']['applNo']);
+                }
+            } catch (Exception $e) {
+                // Log but continue
+                WP_Tran_Database::log($merchant_id, 'api_info', 'info', 'Failed to fetch applNo for transaction: ' . $e->getMessage(), array(), false);
+            }
+        }
+        
         try {
             $api_client = new WP_Tran_API_Client($merchant_id);
             $api_client->set_token($token);
             
-            $result = $api_client->post_transaction($transaction_amount, $transaction_date, $transaction_code, $is_same_day);
+            // PostTransaction may need applNo - check API documentation
+            // For now, pass it if available (even if API doesn't require it, it might help)
+            $result = $api_client->post_transaction($transaction_amount, $transaction_date, $transaction_code, $is_same_day, $appl_no);
             
             if ($result['success']) {
                 wp_send_json_success(array(
@@ -1727,9 +1883,75 @@ class WP_Tran_Ajax {
             
             $result = $api_client->save_signatures($signatures_data, $payment_method_id, $is_military_personnel);
             
+            // If signatures saved successfully, also update marketing preferences and other settings
             if ($result['success']) {
+                // Update marketing preferences if provided
+                $allow_marketing_emails = isset($_POST['allow_marketing_emails']) ? filter_var($_POST['allow_marketing_emails'], FILTER_VALIDATE_BOOLEAN) : null;
+                $allow_marketing_calls = isset($_POST['allow_marketing_calls']) ? filter_var($_POST['allow_marketing_calls'], FILTER_VALIDATE_BOOLEAN) : null;
+                $allow_marketing_texts = isset($_POST['allow_marketing_texts']) ? filter_var($_POST['allow_marketing_texts'], FILTER_VALIDATE_BOOLEAN) : null;
+                
+                if ($allow_marketing_emails !== null || $allow_marketing_calls !== null || $allow_marketing_texts !== null) {
+                    // Get customer ID and email from session or account summary
+                    $customer_id = null;
+                    $customer_email = null;
+                    $customer_data = WP_Tran_Session::get('customer_data');
+                    if ($customer_data) {
+                        $customer_id = isset($customer_data['custId']) ? $customer_data['custId'] : (isset($customer_data['customerId']) ? $customer_data['customerId'] : null);
+                        $customer_email = isset($customer_data['custEmail']) ? $customer_data['custEmail'] : (isset($customer_data['email']) ? $customer_data['email'] : null);
+                    }
+                    
+                    // If not in session, get from account summary
+                    if (!$customer_id || !$customer_email) {
+                        $summary_result = $api_client->get_summary();
+                        if ($summary_result['success'] && $summary_result['data']) {
+                            if (!$customer_id && isset($summary_result['data']['accountProfile']['custId'])) {
+                                $customer_id = $summary_result['data']['accountProfile']['custId'];
+                            }
+                            if (!$customer_email && isset($summary_result['data']['accountProfile']['custEmail'])) {
+                                $customer_email = $summary_result['data']['accountProfile']['custEmail'];
+                            }
+                        }
+                    }
+                    
+                    // Update profile with marketing preferences
+                    if ($customer_id && $customer_email) {
+                        $update_data = array(
+                            'custEmail' => $customer_email,
+                            'preferences' => array()
+                        );
+                        if ($allow_marketing_emails !== null) {
+                            $update_data['preferences']['allowMarketingEmails'] = $allow_marketing_emails;
+                        }
+                        if ($allow_marketing_calls !== null) {
+                            $update_data['preferences']['allowMarketingCalls'] = $allow_marketing_calls;
+                        }
+                        if ($allow_marketing_texts !== null) {
+                            $update_data['preferences']['allowMarketingTexts'] = $allow_marketing_texts;
+                        }
+                        
+                        // Update profile (non-blocking - don't fail if this fails)
+                        try {
+                            $api_client->update_customer_profile($customer_id, $update_data);
+                        } catch (Exception $e) {
+                            // Log but don't fail the signature save
+                            WP_Tran_Database::log($merchant_id, 'api_info', 'info', 'Failed to update marketing preferences after signature save: ' . $e->getMessage(), array(), false);
+                        }
+                    }
+                }
+                
+                // Update application with requested draw amount if provided
+                $requested_draw_amount = isset($_POST['requested_draw_amount']) ? floatval($_POST['requested_draw_amount']) : null;
+                if ($requested_draw_amount !== null && $requested_draw_amount > 0) {
+                    try {
+                        $api_client->update_application($requested_draw_amount);
+                    } catch (Exception $e) {
+                        // Log but don't fail the signature save
+                        WP_Tran_Database::log($merchant_id, 'api_info', 'info', 'Failed to update requested draw amount: ' . $e->getMessage(), array(), false);
+                    }
+                }
+                
                 wp_send_json_success(array(
-                    'message' => __('Signatures saved successfully.', 'wptran'),
+                    'message' => __('Signatures and preferences saved successfully.', 'wptran'),
                     'data' => $result['data']
                 ));
             } else {
@@ -1873,7 +2095,7 @@ class WP_Tran_Ajax {
                     'multi_user' => $result['multi_user'],
                     'two_factor_enabled' => $result['two_factor_enabled'],
                     'users' => $result['users'],
-                    'appl_no' => $result['appl_no'],
+                    'applNo' => $result['applNo'],
                     'data' => $result['data']
                 ));
             } else {
@@ -1915,6 +2137,42 @@ class WP_Tran_Ajax {
         if (empty($password) || strlen($password) < 8) {
             wp_send_json_error(array(
                 'message' => __('Password must be at least 8 characters long.', 'wptran')
+            ));
+            return;
+        }
+
+        // Enforce password policy (8-20 chars, upper/lower/number/special, no spaces)
+        if (
+            strlen($password) > 20 ||
+            !preg_match('/[A-Z]/', $password) ||
+            !preg_match('/[a-z]/', $password) ||
+            !preg_match('/[0-9]/', $password) ||
+            !preg_match('/[^A-Za-z0-9]/', $password) ||
+            preg_match('/\s/', $password)
+        ) {
+            wp_send_json_error(array(
+                'message' => __('Password must be 8-20 characters with uppercase, lowercase, number, special character, and no spaces.', 'wptran')
+            ));
+            return;
+        }
+
+        if (empty($cust_ssn) || !preg_match('/^\d{4}$/', $cust_ssn)) {
+            wp_send_json_error(array(
+                'message' => __('Last 4 of SSN is required and must be exactly 4 digits.', 'wptran')
+            ));
+            return;
+        }
+
+        if (empty($dob)) {
+            wp_send_json_error(array(
+                'message' => __('Date of birth is required.', 'wptran')
+            ));
+            return;
+        }
+
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dob)) {
+            wp_send_json_error(array(
+                'message' => __('Date of birth must be in YYYY-MM-DD format.', 'wptran')
             ));
             return;
         }

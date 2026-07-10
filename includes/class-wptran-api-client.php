@@ -126,32 +126,6 @@ class WP_Tran_API_Client {
             'blocking' => true
         );
         
-        // Use http_api_curl filter to directly set cURL options
-        // This bypasses WordPress defaults and server limits
-        add_filter('http_api_curl', function($handle) use ($timeout, $connect_timeout) {
-            if (is_resource($handle) || (is_object($handle) && get_class($handle) === 'CurlHandle')) {
-                // Set connection timeout (CURLOPT_CONNECTTIMEOUT)
-                curl_setopt($handle, CURLOPT_CONNECTTIMEOUT, $connect_timeout);
-                // Set total timeout (CURLOPT_TIMEOUT)
-                curl_setopt($handle, CURLOPT_TIMEOUT, $timeout);
-                // Also set timeout in milliseconds for more control
-                curl_setopt($handle, CURLOPT_CONNECTTIMEOUT_MS, $connect_timeout * 1000);
-                curl_setopt($handle, CURLOPT_TIMEOUT_MS, $timeout * 1000);
-            }
-            return $handle;
-        }, 999);
-        
-        // WordPress may have a default timeout filter - override it for this request
-        add_filter('http_request_timeout', function($timeout_value) use ($timeout) {
-            return $timeout;
-        }, 999);
-        
-        // Override connection timeout if WordPress supports it
-        add_filter('http_request_args', function($args_filter) use ($connect_timeout) {
-            $args_filter['connect_timeout'] = $connect_timeout;
-            return $args_filter;
-        }, 999);
-        
         // Add body for POST/PUT/PATCH requests (only if data is provided and not null)
         if (in_array($method, array('POST', 'PUT', 'PATCH'))) {
             if ($data !== null) {
@@ -186,6 +160,14 @@ class WP_Tran_API_Client {
                         error_log('[WP_TRAN] JSON body (pretty): ' . json_encode($data, JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT));
                     }
                     
+                    // For PostPayment endpoint, log the exact JSON being sent
+                    if (strpos($endpoint, 'PostPayment') !== false) {
+                        error_log('[WP_TRAN] PostPayment JSON body: ' . $json_body);
+                        error_log('[WP_TRAN] PostPayment JSON body length: ' . strlen($json_body));
+                        error_log('[WP_TRAN] PostPayment JSON body (pretty): ' . json_encode($data, JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT));
+                        error_log('[WP_TRAN] PostPayment data structure: ' . print_r($data, true));
+                    }
+                    
                     $args['body'] = $json_body;
                 } else {
                     $args['body'] = $data;
@@ -210,23 +192,78 @@ class WP_Tran_API_Client {
             false
         );
         
+        $curl_filter = function ($handle) use ($timeout, $connect_timeout) {
+            $is_curl_handle = is_resource($handle);
+            if (!$is_curl_handle && PHP_VERSION_ID >= 80000 && is_object($handle) && ($handle instanceof \CurlHandle)) {
+                $is_curl_handle = true;
+            }
+            if (!$is_curl_handle) {
+                return $handle;
+            }
+            $t = max(1, (int) $timeout);
+            $ct = max(1, (int) $connect_timeout);
+            curl_setopt($handle, CURLOPT_CONNECTTIMEOUT, $ct);
+            curl_setopt($handle, CURLOPT_TIMEOUT, $t);
+            curl_setopt($handle, CURLOPT_CONNECTTIMEOUT_MS, $ct * 1000);
+            curl_setopt($handle, CURLOPT_TIMEOUT_MS, $t * 1000);
+            return $handle;
+        };
+
+        $timeout_filter = function ($timeout_value) use ($timeout) {
+            return $timeout;
+        };
+
+        $request_args_filter = function ($args_filter) use ($connect_timeout) {
+            $args_filter['connect_timeout'] = $connect_timeout;
+            return $args_filter;
+        };
+
+        // Prefer cURL for our API host so http_api_curl timeouts always apply (Streams can ignore ms options).
+        $api_host = wp_parse_url($base_url, PHP_URL_HOST);
+        $prefer_curl_transport = function ($transports, $req_args) use ($api_host, $url) {
+            if (!function_exists('curl_init') || !$api_host || !is_array($transports) || !isset($transports['curl'])) {
+                return $transports;
+            }
+            $req_host = wp_parse_url($url, PHP_URL_HOST);
+            if ($req_host && strcasecmp((string) $req_host, (string) $api_host) === 0) {
+                return array('curl' => $transports['curl']) + $transports;
+            }
+            return $transports;
+        };
+        
         // Make request with retry logic for timeout errors
         $max_retries = 2;
         $retry_count = 0;
         $response = null;
         
         while ($retry_count <= $max_retries) {
-            // Apply timeout filters before each request
-            add_filter('http_request_timeout', function($timeout_value) use ($timeout) {
-                return $timeout;
-            }, 999);
-            
+            add_filter('http_api_curl', $curl_filter, 999);
+            add_filter('http_request_timeout', $timeout_filter, 999);
+            add_filter('http_request_args', $request_args_filter, 999);
+            add_filter('http_api_transports', $prefer_curl_transport, 10, 2);
+
+            $http_started = microtime(true);
+            error_log(sprintf(
+                '[WP_TRAN] HTTP %s begin %s (timeout=%ds connect=%ds attempt=%d)',
+                $method,
+                $url,
+                (int) $timeout,
+                (int) $connect_timeout,
+                $retry_count + 1
+            ));
+
             $response = wp_remote_request($url, $args);
-            
-            // Remove filters after request
-            remove_all_filters('http_request_timeout', 999);
-            remove_all_filters('http_request_args', 999);
-            remove_all_filters('http_api_curl', 999);
+
+            $http_elapsed = round(microtime(true) - $http_started, 2);
+            $err_short = is_wp_error($response)
+                ? $response->get_error_code() . ': ' . $response->get_error_message()
+                : 'ok http_' . wp_remote_retrieve_response_code($response);
+            error_log(sprintf('[WP_TRAN] HTTP %s end in %ss — %s', $method, $http_elapsed, $err_short));
+
+            remove_filter('http_api_curl', $curl_filter, 999);
+            remove_filter('http_request_timeout', $timeout_filter, 999);
+            remove_filter('http_request_args', $request_args_filter, 999);
+            remove_filter('http_api_transports', $prefer_curl_transport, 10);
             
             // If successful, break out of retry loop
             if (!is_wp_error($response)) {
@@ -1216,7 +1253,100 @@ class WP_Tran_API_Client {
             );
         }
         
+        // Validate postPayments array has valid applNo
+        if (isset($payment_data['postPayments']) && is_array($payment_data['postPayments'])) {
+            foreach ($payment_data['postPayments'] as $index => $payment) {
+                // Check if applNo exists and is valid (can be string or int)
+                $appl_no_value = isset($payment['applNo']) ? $payment['applNo'] : null;
+                $appl_no_int = is_numeric($appl_no_value) ? intval($appl_no_value) : 0;
+                
+                if (empty($appl_no_value) || $appl_no_int <= 0) {
+                    WP_Tran_Database::log(
+                        $this->merchant_id,
+                        'api_error',
+                        'error',
+                        'PostPayment - Invalid applNo in postPayments',
+                        array(
+                            'payment_index' => $index,
+                            'applNo_raw' => $appl_no_value,
+                            'applNo_type' => gettype($appl_no_value),
+                            'applNo_int' => $appl_no_int,
+                            'payment_data' => $payment,
+                            'all_postPayments' => $payment_data['postPayments']
+                        ),
+                        false
+                    );
+                    return array(
+                        'success' => false,
+                        'error' => 'Invalid application number in payment data'
+                    );
+                }
+                
+                // Ensure applNo is an integer (most APIs expect numeric IDs as integers in JSON)
+                // JSON will serialize integers properly
+                if (is_numeric($appl_no_value) && $appl_no_int > 0) {
+                    $payment_data['postPayments'][$index]['applNo'] = $appl_no_int;
+                }
+            }
+        }
+        
+        // Log the exact data being sent to API
+        WP_Tran_Database::log(
+            $this->merchant_id,
+            'api_info',
+            'info',
+            'PostPayment - Sending to API',
+            array(
+                'endpoint' => $endpoint,
+                'paymentModeCode' => isset($payment_data['paymentModeCode']) ? $payment_data['paymentModeCode'] : 'missing',
+                'paymentTypeCode' => isset($payment_data['paymentTypeCode']) ? $payment_data['paymentTypeCode'] : 'missing',
+                'postPayments_count' => isset($payment_data['postPayments']) ? count($payment_data['postPayments']) : 0,
+                'first_payment_applNo' => isset($payment_data['postPayments'][0]['applNo']) ? $payment_data['postPayments'][0]['applNo'] : 'missing',
+                'first_payment_amount' => isset($payment_data['postPayments'][0]['paymentAmount']) ? $payment_data['postPayments'][0]['paymentAmount'] : 'missing',
+                'first_payment_date' => isset($payment_data['postPayments'][0]['paymentDate']) ? $payment_data['postPayments'][0]['paymentDate'] : 'missing',
+                'full_payment_data' => $payment_data
+            ),
+            false
+        );
+        
+        // Log the exact JSON that will be sent
+        $json_to_send = json_encode($payment_data, JSON_UNESCAPED_SLASHES);
+        
+        // Also log to error_log for immediate debugging
+        error_log('[WP_TRAN] PostPayment Request Data: ' . print_r($payment_data, true));
+        error_log('[WP_TRAN] PostPayment JSON Body: ' . $json_to_send);
+        error_log('[WP_TRAN] PostPayment JSON Pretty: ' . json_encode($payment_data, JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT));
+        
+        WP_Tran_Database::log(
+            $this->merchant_id,
+            'api_info',
+            'info',
+            'PostPayment - JSON body being sent',
+            array(
+                'json_body' => $json_to_send,
+                'json_pretty' => json_encode($payment_data, JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT),
+                'postPayments_structure' => isset($payment_data['postPayments']) ? $payment_data['postPayments'] : 'missing'
+            ),
+            false
+        );
+        
         $response = $this->request($endpoint, 'POST', $payment_data);
+        
+        // Log the API response
+        WP_Tran_Database::log(
+            $this->merchant_id,
+            'api_info',
+            $response['success'] ? 'info' : 'error',
+            'PostPayment - API response',
+            array(
+                'success' => $response['success'],
+                'status' => isset($response['data']['status']) ? $response['data']['status'] : 'unknown',
+                'statusDescription' => isset($response['data']['statusDescription']) ? $response['data']['statusDescription'] : 'none',
+                'has_postedPayments' => isset($response['data']['postedPayments']) && !empty($response['data']['postedPayments']),
+                'response_data_keys' => isset($response['data']) && is_array($response['data']) ? array_keys($response['data']) : array()
+            ),
+            false
+        );
         
         if ($response['success']) {
             return array(
@@ -1287,7 +1417,7 @@ class WP_Tran_API_Client {
      * POST /api/v1/Account/PostTransaction
      * Request a loan draw or advance
      */
-    public function post_transaction($transaction_amount, $transaction_date, $transaction_code, $is_same_day = false) {
+    public function post_transaction($transaction_amount, $transaction_date, $transaction_code, $is_same_day = false, $appl_no = null) {
         $api_path = $this->get_api_path();
         $endpoint = $api_path . '/Account/PostTransaction';
         
@@ -1297,6 +1427,11 @@ class WP_Tran_API_Client {
             'transactionCode' => $transaction_code,
             'isSameDay' => $is_same_day
         );
+        
+        // Include applNo if provided (some API versions may require it)
+        if ($appl_no !== null && $appl_no > 0) {
+            $data['applNo'] = intval($appl_no);
+        }
         
         $response = $this->request($endpoint, 'POST', $data);
         
@@ -1594,6 +1729,231 @@ class WP_Tran_API_Client {
     }
     
     /**
+     * Process Application (full DOSvcRequest)
+     * POST /api/v1/Account/ProcessApplication
+     *
+     * @param array $dosvc_request transactionInfo + extTransactionData
+     * @return array
+     */
+    public function process_application($dosvc_request) {
+        $api_path = $this->get_api_path();
+        $endpoint = $api_path . '/Account/ProcessApplication';
+
+        $request_data = array(
+            'transactionInfo' => isset($dosvc_request['transactionInfo']) ? $dosvc_request['transactionInfo'] : array(),
+            'extTransactionData' => isset($dosvc_request['extTransactionData']) ? $dosvc_request['extTransactionData'] : array(),
+        );
+
+        $log_data = $request_data;
+        if (isset($log_data['extTransactionData']['customer']['custSSN'])) {
+            $log_data['extTransactionData']['customer']['custSSN'] = '***';
+        }
+        if (isset($log_data['extTransactionData']['bank']['acctNo'])) {
+            $log_data['extTransactionData']['bank']['acctNo'] = '****';
+        }
+        WP_Tran_Database::log(
+            $this->merchant_id,
+            'api_info',
+            'info',
+            'ProcessApplication - Request structure',
+            $log_data,
+            false
+        );
+
+        $response = $this->request($endpoint, 'POST', $request_data);
+
+        $resp_code = isset($response['code']) ? intval($response['code']) : 0;
+        if ($resp_code === 401 || $resp_code === 403 || $resp_code === 400 || $resp_code === 422 || $resp_code >= 500) {
+            $log_data = array(
+                'success' => $response['success'],
+                'code' => $resp_code,
+                'error' => isset($response['error']) ? $response['error'] : null,
+                'data' => isset($response['data']) ? $response['data'] : null,
+            );
+            $correlation = $this->correlation_headers_for_log(isset($response['headers']) ? $response['headers'] : array());
+            if (!empty($correlation)) {
+                $log_data['correlation_headers'] = $correlation;
+            }
+            WP_Tran_Database::log(
+                $this->merchant_id,
+                'api_error',
+                'error',
+                'ProcessApplication - Response',
+                $log_data,
+                false
+            );
+        }
+
+        if ($response['success']) {
+            $data = $response['data'];
+            if ($this->express_payload_body_indicates_api_failure($data)) {
+                $failure_response = $response;
+                $failure_response['success'] = false;
+                return array(
+                    'success' => false,
+                    'error' => $this->process_application_failure_message($failure_response),
+                    'code' => isset($response['code']) ? $response['code'] : 200,
+                    'data' => is_array($data) ? $data : null,
+                );
+            }
+            $data = $this->normalize_process_application_response_body($data);
+            if (is_array($data) && array_key_exists('success', $data) && !$data['success']) {
+                $failure_response = $response;
+                $failure_response['success'] = false;
+                $failure_response['data'] = $data;
+                return array(
+                    'success' => false,
+                    'error' => $this->process_application_failure_message($failure_response),
+                    'code' => isset($response['code']) ? $response['code'] : 200,
+                    'data' => $data,
+                );
+            }
+
+            return array(
+                'success' => true,
+                'data' => $data,
+            );
+        }
+
+        return array(
+            'success' => false,
+            'error' => $this->process_application_failure_message($response),
+            'code' => isset($response['code']) ? $response['code'] : null,
+            'data' => isset($response['data']) ? $response['data'] : null,
+        );
+    }
+
+    /**
+     * @param mixed $data
+     * @return mixed
+     */
+    private function normalize_process_application_response_body($data) {
+        if (!is_array($data)) {
+            return $data;
+        }
+        $pairs = array(
+            'TokenToUse' => 'tokenToUse',
+            'ExtTransactionId' => 'extTransactionId',
+            'TransactionDate' => 'transactionDate',
+            'ApplicationId' => 'applicationId',
+            'CustomerId' => 'customerId',
+            'ApprovedAmount' => 'approvedAmount',
+            'Success' => 'success',
+            'Message' => 'message',
+            'Apr' => 'apr',
+            'AppStatus' => 'appStatus',
+            'LoanStatus' => 'loanStatus',
+        );
+        foreach ($pairs as $from => $to) {
+            if (!array_key_exists($to, $data) && array_key_exists($from, $data)) {
+                $data[$to] = $data[$from];
+            }
+        }
+        if (array_key_exists('Success', $data) && !array_key_exists('success', $data)) {
+            $data['success'] = $data['Success'];
+        }
+        return $data;
+    }
+
+    /**
+     * @param array $response
+     * @return string
+     */
+    private function process_application_failure_message($response) {
+        $raw = $this->express_application_failure_message_extract($response);
+        $code = isset($response['code']) ? intval($response['code']) : 0;
+        if (in_array($code, array(401, 403), true) && $this->message_looks_like_merchant_id_mismatch($raw, $response)) {
+            $user = sprintf(
+                /* translators: %s: merchant ID from plugin settings */
+                __('Unable to submit the application: the API token does not match merchant ID %s. In Transite Settings → API, use an Initial Auth Token issued for that merchant on the configured API base URL (same token that works in Postman).', 'wptran'),
+                $this->merchant_id
+            );
+            return apply_filters('wptran_process_application_error_message', $user, $response, $raw);
+        }
+        if ($this->response_looks_like_underwriting_store_error($response, $raw)) {
+            $user = $this->underwriting_configuration_error_message($response);
+            return apply_filters('wptran_process_application_error_message', $user, $response, $raw);
+        }
+        $user = $this->sanitize_express_infra_message_for_user($raw);
+        return apply_filters('wptran_process_application_error_message', $user, $response, $raw);
+    }
+
+    /**
+     * QA ProcessApplication maps the merchant to legacy underwriting XML (store/user/password).
+     *
+     * @param array $response
+     * @param string $raw
+     * @return bool
+     */
+    private function response_looks_like_underwriting_store_error($response, $raw) {
+        $parts = array();
+        if (is_string($raw) && trim($raw) !== '') {
+            $parts[] = $raw;
+        }
+        $data = isset($response['data']) && is_array($response['data']) ? $response['data'] : array();
+        foreach (array('title', 'Title', 'detail', 'Detail', 'type', 'Type') as $k) {
+            if (isset($data[$k]) && is_string($data[$k])) {
+                $parts[] = $data[$k];
+            }
+        }
+        $haystack = strtolower(implode(' ', $parts));
+        if ($haystack === '') {
+            return false;
+        }
+        return strpos($haystack, 'filluwsxmlrequest') !== false
+            || strpos($haystack, 'underwriting controller error') !== false
+            || strpos($haystack, 'argumentoutofrangeexception') !== false;
+    }
+
+    /**
+     * @param array $response
+     * @return string
+     */
+    private function underwriting_configuration_error_message($response) {
+        $trace = $this->extract_api_trace_reference($response);
+        $mkt_codes = (string) get_option('wptran_process_application_mkt_codes', '');
+        $pd_from = (string) get_option('wptran_process_application_pd_loan_rcvd_from', '');
+        $config_bits = array();
+        if ($mkt_codes !== '') {
+            $config_bits[] = 'mktCodes=' . $mkt_codes;
+        }
+        if ($pd_from !== '') {
+            $config_bits[] = 'pdLoanRcvdFrom=' . $pd_from;
+        }
+        $sent_note = $config_bits !== array()
+            ? ' ' . sprintf(__('(Sent in request: %s.)', 'wptran'), implode(', ', $config_bits))
+            : '';
+
+        $message = sprintf(
+            /* translators: 1: merchant ID, 2: note about fields already sent */
+            __('The lending platform rejected merchant %1$s while building legacy underwriting credentials (store / user / password). Those values are configured on the API server for this merchant — not in the application form.%2$s Ask the API team to configure underwriting store credentials for merchantIdKey %1$s on QA.', 'wptran'),
+            $this->merchant_id,
+            $sent_note
+        );
+        if ($trace !== '') {
+            $message .= ' ' . sprintf(__('Reference: %s', 'wptran'), $trace);
+        }
+        error_log('[WP_TRAN] ProcessApplication underwriting store mapping failed for merchant ' . $this->merchant_id
+            . ($config_bits !== array() ? ' — request included ' . implode(', ', $config_bits) : '')
+            . ($trace !== '' ? ' — traceId ' . $trace : ''));
+        return $message;
+    }
+
+    /**
+     * @param array $response
+     * @return string
+     */
+    private function extract_api_trace_reference($response) {
+        $data = isset($response['data']) && is_array($response['data']) ? $response['data'] : array();
+        foreach (array('traceId', 'TraceId', 'CorrelationId', 'correlationId') as $k) {
+            if (isset($data[$k]) && is_string($data[$k]) && trim($data[$k]) !== '') {
+                return trim($data[$k]);
+            }
+        }
+        return '';
+    }
+
+    /**
      * Process Express Application
      * POST /api/v1/Account/ProcessExpressApplication
      * Submit a quick application for processing
@@ -1675,6 +2035,56 @@ class WP_Tran_API_Client {
         );
         
         $response = $this->request($endpoint, 'POST', $request_data);
+
+        // Some API environments reject nullable fields even when schema marks them nullable.
+        // If validation fails, retry once with null values removed.
+        if (
+            !$response['success'] &&
+            isset($response['code']) &&
+            in_array(intval($response['code']), array(400, 422), true)
+        ) {
+            $clean_request_data = $this->remove_null_values($request_data);
+            if ($clean_request_data !== $request_data) {
+                WP_Tran_Database::log(
+                    $this->merchant_id,
+                    'api_info',
+                    'info',
+                    'ProcessExpressApplication - Retrying with null values removed',
+                    array(
+                        'original_customer_keys' => isset($request_data['customerInfo']) ? array_keys($request_data['customerInfo']) : array(),
+                        'cleaned_customer_keys' => isset($clean_request_data['customerInfo']) ? array_keys($clean_request_data['customerInfo']) : array()
+                    ),
+                    false
+                );
+                $response = $this->request($endpoint, 'POST', $clean_request_data);
+            }
+        }
+
+        // Some environments return HTTP 500 when null fields trigger an internal error; retry once without nulls.
+        // Skip when the body is clearly a platform/DB outage — a second identical round-trip only doubles wait time.
+        if (
+            !$response['success'] &&
+            isset($response['code']) &&
+            intval($response['code']) === 500 &&
+            !$this->message_looks_like_platform_unavailable($this->express_application_failure_message_extract($response))
+        ) {
+            $clean_request_data = $this->remove_null_values($request_data);
+            if ($clean_request_data !== $request_data) {
+                WP_Tran_Database::log(
+                    $this->merchant_id,
+                    'api_info',
+                    'info',
+                    'ProcessExpressApplication - Retrying after HTTP 500 with null values removed',
+                    array(
+                        'original_customer_keys' => isset($request_data['customerInfo']) ? array_keys($request_data['customerInfo']) : array(),
+                        'cleaned_customer_keys' => isset($clean_request_data['customerInfo']) ? array_keys($clean_request_data['customerInfo']) : array(),
+                        'prior_http_code' => 500
+                    ),
+                    false
+                );
+                $response = $this->request($endpoint, 'POST', $clean_request_data);
+            }
+        }
         
         // Log response with full details for debugging
         $log_data = array(
@@ -1685,10 +2095,16 @@ class WP_Tran_API_Client {
             'data_keys' => isset($response['data']) && is_array($response['data']) ? array_keys($response['data']) : null
         );
         
-        // For 400 errors, log the full response data to help debug validation issues
-        if (isset($response['code']) && $response['code'] == 400) {
+        // For 400, 422, and server errors, log parsed data and truncated raw body (HTML stack traces, ProblemDetails, etc.)
+        $resp_code = isset($response['code']) ? intval($response['code']) : 0;
+        if ($resp_code === 400 || $resp_code === 422 || $resp_code >= 500) {
             $log_data['full_response_data'] = isset($response['data']) ? $response['data'] : 'No data in response';
-            $log_data['raw_response'] = isset($response['raw_body']) ? substr($response['raw_body'], 0, 1000) : 'No raw body';
+            $raw = isset($response['raw_body']) ? (string) $response['raw_body'] : '';
+            $log_data['raw_response'] = strlen($raw) > 2000 ? substr($raw, 0, 2000) . '... (truncated)' : ($raw !== '' ? $raw : 'No raw body');
+            $correlation = $this->correlation_headers_for_log(isset($response['headers']) ? $response['headers'] : array());
+            if (!empty($correlation)) {
+                $log_data['correlation_headers'] = $correlation;
+            }
         }
         
         WP_Tran_Database::log(
@@ -1702,29 +2118,313 @@ class WP_Tran_API_Client {
         
         if ($response['success']) {
             $data = $response['data'];
-            
+
+            // Some .NET APIs return HTTP 2xx with a JSON body where Status/StatusDescription indicate failure.
+            if ($this->express_payload_body_indicates_api_failure($data)) {
+                $failure_response = $response;
+                $failure_response['success'] = false;
+                $failure_response['data'] = is_array($data) ? $data : array();
+
+                return array(
+                    'success' => false,
+                    'error' => $this->express_application_failure_message($failure_response),
+                    'code' => isset($response['code']) ? $response['code'] : 200,
+                    'data' => is_array($data) ? $data : null,
+                );
+            }
+
+            $data = $this->normalize_process_express_response_body($data);
+
             return array(
                 'success' => true,
                 'data' => $data
             );
         }
         
-        // Enhanced error message
-        $error_message = 'Failed to process application';
-        if (isset($response['data']['statusDescription'])) {
-            $error_message = $response['data']['statusDescription'];
-        } elseif (isset($response['error'])) {
-            $error_message = $response['error'];
-        } elseif (isset($response['data']['message'])) {
-            $error_message = $response['data']['message'];
-        }
-        
+        $error_message = $this->express_application_failure_message($response);
+
         return array(
             'success' => false,
             'error' => $error_message,
             'code' => isset($response['code']) ? $response['code'] : null,
             'data' => isset($response['data']) ? $response['data'] : null
         );
+    }
+
+    /**
+     * True when ProcessExpress JSON uses Status=false (HTTP may still be 2xx).
+     *
+     * @param mixed $data
+     * @return bool
+     */
+    private function express_payload_body_indicates_api_failure($data) {
+        if (!is_array($data)) {
+            return false;
+        }
+
+        if (array_key_exists('Status', $data)) {
+            $s = $data['Status'];
+            if ($s === false || $s === 0 || $s === '0' || $s === 'false' || $s === 'False') {
+                return true;
+            }
+        }
+
+        if (array_key_exists('status', $data)) {
+            $s = $data['status'];
+            if ($s === false || $s === 0 || $s === '0' || $s === 'false') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Map common PascalCase .NET property names to camelCase expected by WP_Tran_Express_Application_Service.
+     *
+     * @param mixed $data
+     * @return mixed
+     */
+    private function normalize_process_express_response_body($data) {
+        if (!is_array($data)) {
+            return $data;
+        }
+
+        $pairs = array(
+            'DocumentID' => 'documentID',
+            'ApplNo' => 'applNo',
+            'IsApproved' => 'isApproved',
+            'DenialReasons' => 'denialReasons',
+            'CalledFrom' => 'calledFrom',
+            'ApprovedAmount' => 'approvedAmount',
+        );
+
+        foreach ($pairs as $from => $to) {
+            if (!array_key_exists($to, $data) && array_key_exists($from, $data)) {
+                $data[$to] = $data[$from];
+            }
+        }
+
+        if (
+            (!isset($data['documentID']) || intval($data['documentID']) <= 0)
+            && isset($data['result'])
+            && is_array($data['result'])
+        ) {
+            $inner = $this->normalize_process_express_response_body($data['result']);
+            if (is_array($inner)) {
+                foreach ($pairs as $from => $to) {
+                    if (!array_key_exists($to, $data) && array_key_exists($to, $inner)) {
+                        $data[$to] = $inner[$to];
+                    }
+                    if (!array_key_exists($to, $data) && array_key_exists($from, $inner)) {
+                        $data[$to] = $inner[$from];
+                    }
+                }
+            }
+        }
+
+        return $data;
+    }
+
+    /**
+     * Raw vendor/API error text for ProcessExpressApplication (for logging and platform detection).
+     *
+     * @param array $response Return value from request().
+     * @return string
+     */
+    private function express_application_failure_message_extract($response) {
+        if (isset($response['error']) && is_string($response['error']) && trim($response['error']) !== '') {
+            return trim($response['error']);
+        }
+
+        $data = isset($response['data']) && is_array($response['data']) ? $response['data'] : array();
+
+        $string_fields = array(
+            'statusDescription',
+            'StatusDescription',
+            'message',
+            'Message',
+            'error',
+            'Error',
+            'error_description',
+            'detail',
+            'Detail',
+            'exceptionMessage',
+            'ExceptionMessage',
+        );
+        foreach ($string_fields as $key) {
+            if (!isset($data[$key]) || !is_string($data[$key])) {
+                continue;
+            }
+            $msg = trim($data[$key]);
+            if ($msg !== '') {
+                return $msg;
+            }
+        }
+
+        $title = null;
+        if (isset($data['title']) && is_string($data['title'])) {
+            $title = trim($data['title']);
+        } elseif (isset($data['Title']) && is_string($data['Title'])) {
+            $title = trim($data['Title']);
+        }
+        $detail = null;
+        if (isset($data['detail']) && is_string($data['detail'])) {
+            $detail = trim($data['detail']);
+        } elseif (isset($data['Detail']) && is_string($data['Detail'])) {
+            $detail = trim($data['Detail']);
+        }
+        if ($title !== null && $title !== '') {
+            return $detail !== null && $detail !== '' ? $title . ': ' . $detail : $title;
+        }
+
+        if (isset($data['errors']) && is_array($data['errors'])) {
+            $parts = array();
+            foreach ($data['errors'] as $field_errors) {
+                if (is_string($field_errors)) {
+                    $t = trim($field_errors);
+                    if ($t !== '') {
+                        $parts[] = $t;
+                    }
+                    continue;
+                }
+                if (!is_array($field_errors)) {
+                    continue;
+                }
+                foreach ($field_errors as $msg) {
+                    if (is_string($msg)) {
+                        $t = trim($msg);
+                        if ($t !== '') {
+                            $parts[] = $t;
+                        }
+                    }
+                }
+            }
+            if (!empty($parts)) {
+                return implode('; ', array_slice(array_unique($parts), 0, 8));
+            }
+        }
+
+        $code = isset($response['code']) ? intval($response['code']) : 0;
+        if ($code > 0) {
+            return sprintf('Failed to process application (HTTP %d).', $code);
+        }
+
+        return 'Failed to process application';
+    }
+
+    /**
+     * True when the API message indicates platform/SQL/EF outages, not customer validation.
+     *
+     * @param string $message Extracted API message.
+     * @return bool
+     */
+    /**
+     * @param string $message Extracted message.
+     * @param array $response Optional full response for OAuth error bodies.
+     * @return bool
+     */
+    private function message_looks_like_merchant_id_mismatch($message, $response = array()) {
+        $parts = array();
+        if (is_string($message) && trim($message) !== '') {
+            $parts[] = $message;
+        }
+        $data = isset($response['data']) && is_array($response['data']) ? $response['data'] : array();
+        foreach (array('error', 'error_description', 'Error', 'ErrorDescription') as $k) {
+            if (isset($data[$k]) && is_string($data[$k])) {
+                $parts[] = $data[$k];
+            }
+        }
+        $haystack = strtolower(implode(' ', $parts));
+        if ($haystack === '') {
+            return false;
+        }
+        return strpos($haystack, 'merchantid') !== false
+            || strpos($haystack, 'merchant id') !== false
+            || strpos($haystack, 'merchantid in token') !== false;
+    }
+
+    private function message_looks_like_platform_unavailable($message) {
+        if (!is_string($message) || trim($message) === '') {
+            return false;
+        }
+        $lower = strtolower($message);
+        $needles = array(
+            'transient failure',
+            'enableretryonfailure',
+            'usesqlserver',
+            'sql server',
+            'named pipes',
+            'could not open a connection',
+            'establishing a connection to sql',
+            'network-related or instance-specific',
+            'an error occured. please try again later',
+            'curl error 28',
+            'failed to connect',
+            'timeout was reached',
+            'operation timed out',
+            'connection timeout',
+        );
+        foreach ($needles as $needle) {
+            if (strpos($lower, $needle) !== false) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Replace technical SQL/EF messages with a short, user-safe string.
+     *
+     * @param string $message Extracted API message.
+     * @return string
+     */
+    private function sanitize_express_infra_message_for_user($message) {
+        if ($this->message_looks_like_platform_unavailable($message)) {
+            return __(
+                'The application service is temporarily unavailable. Please try again in a few minutes.',
+                'wptran'
+            );
+        }
+        return $message;
+    }
+
+    /**
+     * Build a user-facing message from ProcessExpressApplication failure (non-2xx or transport error).
+     *
+     * @param array $response Return value from request() (success, data, code, raw_body, optional error).
+     * @return string
+     */
+    private function express_application_failure_message($response) {
+        $raw = $this->express_application_failure_message_extract($response);
+        $user = $this->sanitize_express_infra_message_for_user($raw);
+        return apply_filters('wptran_express_application_error_message', $user, $response, $raw);
+    }
+
+    /**
+     * Extract response headers useful for vendor support tickets.
+     *
+     * @param array $headers Headers from request().
+     * @return array<string, string>
+     */
+    private function correlation_headers_for_log($headers) {
+        if (!is_array($headers) || $headers === array()) {
+            return array();
+        }
+        $needles = array('request-id', 'traceparent', 'x-correlation-id', 'x-request-id');
+        $out = array();
+        foreach ($headers as $name => $value) {
+            $lower = strtolower((string) $name);
+            if (!in_array($lower, $needles, true)) {
+                continue;
+            }
+            if (is_array($value)) {
+                $out[$lower] = implode(',', $value);
+            } else {
+                $out[$lower] = (string) $value;
+            }
+        }
+        return $out;
     }
     
     /**
@@ -2077,7 +2777,7 @@ class WP_Tran_API_Client {
                 'multi_user' => isset($response['data']['multiUser']) ? $response['data']['multiUser'] : false,
                 'two_factor_enabled' => isset($response['data']['twoFactorAuthenticationEnabled']) ? $response['data']['twoFactorAuthenticationEnabled'] : false,
                 'users' => isset($response['data']['users']) ? $response['data']['users'] : array(),
-                'appl_no' => isset($response['data']['applNo']) ? $response['data']['applNo'] : null,
+                'applNo' => isset($response['data']['applNo']) ? $response['data']['applNo'] : null,
                 'data' => $response['data']
             );
         }

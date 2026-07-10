@@ -1,0 +1,14 @@
+/**
+ * WordPress themes often set html { font-size: 62.5% } (~10px root).
+ * Tailwind text-* utilities use rem → they shrink inside embeds.
+ * Use these lengths for apply UI so copy matches design (Figma) regardless of root.
+ */
+:root,
+#wptran-apply-root {
+  --wptran-text-lead: 18px;
+  --wptran-text-body: 16px;
+  --wptran-text-meta: 14px;
+  --wptran-text-h2: 28px;
+  --wptran-text-h2-lg: 32px;
+  --wptran-text-display: 36px;
+}

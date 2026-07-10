@@ -55,11 +55,6 @@ class WP_Tran_Routes {
             'title' => 'My Profile',
             'requires_auth' => true
         ),
-        'save_note' => array(
-            'slug' => 'notes',
-            'title' => 'Notes',
-            'requires_auth' => true
-        ),
         'contact_us' => array(
             'slug' => 'contact-support',
             'title' => 'Contact Support',
@@ -74,6 +69,11 @@ class WP_Tran_Routes {
             'slug' => 'processing',
             'title' => 'Processing Application',
             'requires_auth' => false // Public - processing happens before login
+        ),
+        'document_loader' => array(
+            'slug' => 'document-loader',
+            'title' => 'Adjust Loan Amount',
+            'requires_auth' => false // Public - happens before login
         ),
         'application_error' => array(
             'slug' => 'application-error',
@@ -99,6 +99,17 @@ class WP_Tran_Routes {
             'slug' => 'validate-token',
             'title' => 'Validate Token',
             'requires_auth' => false // Public - token validation
+        ),
+        'loan_details' => array(
+            'slug' => 'loan-details',
+            'title' => 'Loan Details',
+            'requires_auth' => true
+        ),
+        'apply' => array(
+            'slug' => 'apply',
+            'title' => 'Apply',
+            'requires_auth' => false,
+            'rewrite' => 'root'
         )
     );
     
@@ -109,6 +120,7 @@ class WP_Tran_Routes {
         add_action('init', array($this, 'add_rewrite_rules'));
         add_filter('query_vars', array($this, 'add_query_vars'));
         add_action('template_redirect', array($this, 'handle_route'));
+        add_action('template_redirect', array('WP_Tran_Layout', 'maybe_redirect_without_test_param'), 20);
         add_action('wp', array($this, 'set_route_title'));
         
         // Use custom template for portal routes (priority 99 to run after theme checks)
@@ -127,7 +139,12 @@ class WP_Tran_Routes {
         $route_type = get_query_var('wptran_route');
         
         if (!empty($route_type) && isset(self::$routes[$route_type])) {
-            // Use our custom portal template
+            if ($route_type === 'apply') {
+                $apply_template = WPTRAN_PLUGIN_DIR . 'templates/page-apply.php';
+                if (file_exists($apply_template)) {
+                    return $apply_template;
+                }
+            }
             $portal_template = WPTRAN_PLUGIN_DIR . 'templates/page-portal.php';
             if (file_exists($portal_template)) {
                 return $portal_template;
@@ -157,12 +174,21 @@ class WP_Tran_Routes {
         
         foreach (self::$routes as $route_type => $route_config) {
             $slug = $route_config['slug'];
-            
+
+            if (!empty($route_config['rewrite']) && $route_config['rewrite'] === 'root') {
+                add_rewrite_rule(
+                    '^' . preg_quote($slug, '/') . '/?$',
+                    'index.php?wptran_route=' . $route_type,
+                    'top'
+                );
+                continue;
+            }
+
             // Skip empty slugs (dashboard is handled by base route below)
             if (empty($slug)) {
                 continue;
             }
-            
+
             add_rewrite_rule(
                 "^$prefix/$slug/?$",
                 "index.php?wptran_route=$route_type",
@@ -241,7 +267,9 @@ class WP_Tran_Routes {
             'post_modified_gmt' => current_time('mysql', 1),
             'post_content_filtered' => '',
             'post_parent' => 0,
-            'guid' => home_url('/portal/' . $route_config['slug'] . '/'),
+            'guid' => (!empty($route_config['rewrite']) && $route_config['rewrite'] === 'root')
+                ? trailingslashit(home_url('/' . $route_config['slug']))
+                : home_url('/portal/' . $route_config['slug'] . '/'),
             'menu_order' => 0,
             'post_type' => 'page',
             'post_mime_type' => '',
@@ -295,6 +323,8 @@ class WP_Tran_Routes {
                 $classes[] = 'wptran-documents-page';
             } elseif ($route_type === 'esignature') {
                 $classes[] = 'wptran-esignature-page';
+            } elseif ($route_type === 'apply') {
+                $classes[] = 'wptran-apply-page';
             }
             return $classes;
         });
@@ -360,9 +390,11 @@ class WP_Tran_Routes {
         
         $prefix = self::$route_prefix;
         $slug = self::$routes[$route_type]['slug'];
-        
-        // For dashboard (empty slug), just use the prefix
-        if (empty($slug)) {
+        $rc = self::$routes[$route_type];
+
+        if (!empty($rc['rewrite']) && $rc['rewrite'] === 'root' && !empty($slug)) {
+            $url = trailingslashit(home_url('/' . $slug));
+        } elseif (empty($slug)) {
             $url = home_url("/$prefix/");
         } else {
             $url = home_url("/$prefix/$slug/");
@@ -410,7 +442,7 @@ class WP_Tran_Routes {
      * Helper function for other plugins to get e-signature URL
      * 
      * @param array $args Optional parameters:
-     *   - 'appl_no' (int): Application number
+     *   - 'applNo' (int): Application number
      *   - 'document_id' (int): Specific document ID to sign
      *   - 'return_url' (string): URL to redirect after signing
      *   - 'payment_method_id' (int): Payment method ID if applicable
@@ -419,8 +451,8 @@ class WP_Tran_Routes {
     public static function get_esignature_url($args = array()) {
         $query_args = array();
         
-        if (!empty($args['appl_no'])) {
-            $query_args['appl_no'] = intval($args['appl_no']);
+        if (!empty($args['applNo'])) {
+            $query_args['applNo'] = intval($args['applNo']);
         }
         
         if (!empty($args['document_id'])) {

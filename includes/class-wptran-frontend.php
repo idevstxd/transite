@@ -36,11 +36,11 @@ class WP_Tran_Frontend {
         add_shortcode('wptran_post_transaction', array($this, 'post_transaction_shortcode'));
         add_shortcode('wptran_applications', array($this, 'applications_shortcode'));
         add_shortcode('wptran_update_profile', array($this, 'update_profile_shortcode'));
-        add_shortcode('wptran_save_note', array($this, 'save_note_shortcode'));
         add_shortcode('wptran_contact_us', array($this, 'contact_us_shortcode'));
         
         // Navigation shortcode
         add_shortcode('wptran_navigation', array($this, 'navigation_shortcode'));
+        add_shortcode('wptran_apply_lead', array($this, 'apply_lead_shortcode'));
         
         // Automatically inject login form on login page
         add_filter('the_content', array($this, 'maybe_inject_login_form'), 20);
@@ -50,6 +50,7 @@ class WP_Tran_Frontend {
         
         // Add body class for navigation positioning
         add_filter('body_class', array($this, 'add_navigation_body_class'));
+        add_filter('body_class', array($this, 'add_portal_test_mode_body_class'));
     }
     
     /**
@@ -71,8 +72,16 @@ class WP_Tran_Frontend {
             return $classes;
         }
         
-        $position = get_option('wptran_navigation_position', 'top');
+        $position_raw = get_option('wptran_navigation_position', 'left');
+        $position = is_string($position_raw) ? strtolower(trim($position_raw)) : 'left';
         if ($position !== 'left') {
+            return $classes;
+        }
+        
+        // Add class when on a portal route (virtual URL like /portal/my-profile)
+        $portal_route = get_query_var('wptran_route');
+        if (!empty($portal_route) && $portal_route !== 'apply') {
+            $classes[] = 'wptran-nav-left';
             return $classes;
         }
         
@@ -86,7 +95,6 @@ class WP_Tran_Frontend {
             get_option('wptran_applications_page_id'),
             get_option('wptran_documents_page_id'),
             get_option('wptran_update_profile_page_id'),
-            get_option('wptran_save_note_page_id'),
             get_option('wptran_contact_us_page_id')
         );
         $dashboard_page_ids = array_filter($dashboard_page_ids);
@@ -98,6 +106,25 @@ class WP_Tran_Frontend {
             $classes[] = 'wptran-nav-left';
         }
         
+        return $classes;
+    }
+
+    /**
+     * Add body class for portal nav mode (production vs test).
+     */
+    public function add_portal_test_mode_body_class($classes) {
+        if (!WP_Tran_Routes::is_portal_route() || get_query_var('wptran_route') === 'apply') {
+            return $classes;
+        }
+
+        if (!WP_Tran_Session::is_authenticated()) {
+            return $classes;
+        }
+
+        $classes[] = WP_Tran_Layout::is_test_mode()
+            ? 'wptran-portal-test-nav'
+            : 'wptran-portal-production-nav';
+
         return $classes;
     }
     
@@ -162,7 +189,6 @@ class WP_Tran_Frontend {
             get_option('wptran_applications_page_id'),
             get_option('wptran_documents_page_id'),
             get_option('wptran_update_profile_page_id'),
-            get_option('wptran_save_note_page_id'),
             get_option('wptran_contact_us_page_id')
         );
         $dashboard_page_ids = array_filter($dashboard_page_ids); // Remove empty values
@@ -195,7 +221,6 @@ class WP_Tran_Frontend {
             'wptran_applications',
             'wptran_documents',
             'wptran_update_profile',
-            'wptran_save_note',
             'wptran_contact_us'
         );
         
@@ -305,6 +330,13 @@ class WP_Tran_Frontend {
                     <button type="submit" class="wptran-submit-btn"><?php _e('Update Bank Account', 'wptran'); ?></button>
                 </form>
             </div>
+            
+            <!-- Reset Password Section -->
+            <div class="wptran-reset-password-section">
+                <h3><?php _e('Password Management', 'wptran'); ?></h3>
+                <p><?php _e('Need to change your password? Click the button below to reset it.', 'wptran'); ?></p>
+                <a href="<?php echo esc_url(WP_Tran_Routes::get_route_url('reset_password')); ?>" class="wptran-button wptran-reset-password-btn"><?php _e('Reset Password', 'wptran'); ?></a>
+            </div>
         </div>
         <?php
         return ob_get_clean();
@@ -395,7 +427,7 @@ class WP_Tran_Frontend {
         
         ob_start();
         ?>
-        <div class="wptran-documents" data-appl-no="<?php echo esc_attr($appl_no); ?>" data-pdf-only="false">
+        <div class="wptran-documents" data-applNo="<?php echo esc_attr($appl_no); ?>" data-pdf-only="false">
             <div class="wptran-loading"><?php _e('Loading documents...', 'wptran'); ?></div>
             <div class="wptran-documents-content" style="display: none;"></div>
         </div>
@@ -465,6 +497,40 @@ class WP_Tran_Frontend {
     }
     
     /**
+     * Render loan details page content
+     */
+    public function render_loan_details_content() {
+        if (!WP_Tran_Auth::require_auth()) {
+            return '<p>' . __('You must be logged in to view loan details.', 'wptran') . '</p>';
+        }
+        
+        ob_start();
+        ?>
+        <div class="wptran-loan-details">
+            <div class="wptran-loan-details-header">
+                <h2><?php _e('Loan Details', 'wptran'); ?></h2>
+            </div>
+            
+            <!-- Current Loan Document Section -->
+            <div class="wptran-loan-document-section">
+                <h3><?php _e('Current Loan Document', 'wptran'); ?></h3>
+                <div class="wptran-documents" data-pdf-only="true">
+                    <div class="wptran-loading"><?php _e('Loading loan documents...', 'wptran'); ?></div>
+                    <div class="wptran-documents-content" style="display: none;"></div>
+                </div>
+            </div>
+            
+            <!-- Payment Portal Section (based on loan status) -->
+            <div class="wptran-loan-payment-portal-section">
+                <div class="wptran-loading"><?php _e('Loading payment information...', 'wptran'); ?></div>
+                <div class="wptran-payment-portal-content" style="display: none;"></div>
+            </div>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+    
+    /**
      * Render processing page content
      */
     public function render_processing_content() {
@@ -474,6 +540,54 @@ class WP_Tran_Frontend {
         <div class="wptran-processing-container">
             <div class="wptran-spinner"></div>
             <p class="wptran-processing-message">Processing your application...</p>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+    
+    /**
+     * Render document loader page content (loan amount adjustment)
+     */
+    public function render_document_loader_content() {
+        // Document loader is public - users adjust loan amount before signing
+        // No auth check needed
+        $pending_appl_no = WP_Tran_Session::get('pending_applNo');
+        $pending_document_id = WP_Tran_Session::get('pending_document_id');
+        $data_attrs = '';
+        if ( ! empty( $pending_appl_no ) ) {
+            $data_attrs .= ' data-appl-no="' . esc_attr( $pending_appl_no ) . '"';
+        }
+        if ( ! empty( $pending_document_id ) ) {
+            $data_attrs .= ' data-document-id="' . esc_attr( $pending_document_id ) . '"';
+        }
+        
+        ob_start();
+        ?>
+        <div class="wptran-document-loader">
+            <div class="wptran-document-loader-content">
+                <div class="wptran-loading"><?php _e('Loading...', 'wptran'); ?></div>
+                <div class="wptran-loan-slider-section" style="display: none;"<?php echo $data_attrs; ?>>
+                    <div class="wptran-pre-approval-message"></div>
+                    <div class="wptran-slider-instructions">
+                        <p><?php _e('Use the slider to adjust your requested loan amount.', 'wptran'); ?></p>
+                        <p><?php _e('If you don\'t want to make any changes, just tap to proceed.', 'wptran'); ?></p>
+                    </div>
+                    <div class="wptran-loan-slider-wrapper">
+                        <div class="wptran-slider-labels">
+                            <span class="wptran-slider-min">$0</span>
+                            <span class="wptran-slider-max">$0</span>
+                        </div>
+                        <input type="range" class="wptran-loan-slider" min="0" max="0" step="100" value="0">
+                        <div class="wptran-loan-amount-display">
+                            <span class="wptran-label"><?php _e('Requested Loan Amount:', 'wptran'); ?></span>
+                            <span class="wptran-amount">$0</span>
+                        </div>
+                    </div>
+                    <div class="wptran-proceed-button-wrapper">
+                        <button type="button" class="wptran-proceed-btn wptran-submit-btn"><?php _e('Proceed With This Amount', 'wptran'); ?></button>
+                    </div>
+                </div>
+            </div>
         </div>
         <?php
         return ob_get_clean();
@@ -545,11 +659,21 @@ class WP_Tran_Frontend {
                         <label for="email"><?php _e('Email Address', 'wptran'); ?> *</label>
                         <input type="email" id="email" name="email" required>
                     </div>
+
+                    <div class="wptran-form-group">
+                        <label for="dob"><?php _e('Date of Birth', 'wptran'); ?> *</label>
+                        <input type="date" id="dob" name="dob" required>
+                    </div>
+
+                    <div class="wptran-form-group">
+                        <label for="cust_ssn"><?php _e('Last 4 of SSN', 'wptran'); ?> *</label>
+                        <input type="text" id="cust_ssn" name="cust_ssn" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" required>
+                    </div>
                     
                     <div class="wptran-form-group">
                         <label for="password"><?php _e('Password', 'wptran'); ?> *</label>
-                        <input type="password" id="password" name="password" required minlength="8">
-                        <small><?php _e('Password must be at least 8 characters long.', 'wptran'); ?></small>
+                        <input type="password" id="password" name="password" required minlength="8" maxlength="20">
+                        <small><?php _e('8-20 chars, with uppercase, lowercase, number, and special character. No spaces.', 'wptran'); ?></small>
                     </div>
                     
                     <div class="wptran-form-group">
@@ -715,7 +839,6 @@ class WP_Tran_Frontend {
             get_option('wptran_applications_page_id'),
             get_option('wptran_documents_page_id'),
             get_option('wptran_update_profile_page_id'),
-            get_option('wptran_save_note_page_id'),
             get_option('wptran_contact_us_page_id')
         );
         $dashboard_page_ids = array_filter($dashboard_page_ids); // Remove empty values
@@ -846,15 +969,6 @@ class WP_Tran_Frontend {
             }
         }
         
-        // Save Note Page
-        $save_note_page_id = get_option('wptran_save_note_page_id');
-        if ($save_note_page_id && $current_page_id == $save_note_page_id) {
-            // Only inject if shortcode is not in raw content
-            if (stripos($raw_content, '[wptran_save_note]') === false && !has_shortcode($raw_content, 'wptran_save_note')) {
-                $content .= $this->save_note_shortcode(array());
-            }
-        }
-        
         // Contact Us Page
         $contact_us_page_id = get_option('wptran_contact_us_page_id');
         if ($contact_us_page_id && $current_page_id == $contact_us_page_id) {
@@ -871,6 +985,9 @@ class WP_Tran_Frontend {
      * Enqueue scripts and styles
      */
     public function enqueue_scripts() {
+        if (WP_Tran_Routes::get_current_route_type() === 'apply') {
+            return;
+        }
         wp_enqueue_script(
             'wptran-frontend',
             WPTRAN_PLUGIN_URL . 'assets/js/frontend.js',
@@ -888,13 +1005,15 @@ class WP_Tran_Frontend {
         
         // Add inline CSS for portal max-width
         $portal_max_width = get_option('wptran_portal_max_width', '1400px');
+        $inline_root = WP_Tran_Theme_Colors::get_root_css();
         if (!empty($portal_max_width)) {
-            $custom_css = ':root { --wptran-portal-max-width: ' . esc_attr($portal_max_width) . '; }';
-            wp_add_inline_style('wptran-frontend', $custom_css);
+            $inline_root .= "\n:root { --wptran-portal-max-width: " . esc_attr($portal_max_width) . "; }";
         }
+        wp_add_inline_style('wptran-frontend', $inline_root);
         
         // Localize script
-        // Get page URLs from routes
+        // Get page URLs from routes (append ?test=1 when test mode is on)
+        $test_mode = WP_Tran_Layout::is_test_mode();
         $page_urls = array(
             'dashboard' => WP_Tran_Routes::get_route_url('dashboard'),
             'account_summary' => WP_Tran_Routes::get_route_url('account_summary'),
@@ -903,17 +1022,27 @@ class WP_Tran_Frontend {
             'applications' => WP_Tran_Routes::get_route_url('applications'),
             'documents' => WP_Tran_Routes::get_route_url('documents'),
             'update_profile' => WP_Tran_Routes::get_route_url('update_profile'),
-            'save_note' => WP_Tran_Routes::get_route_url('save_note'),
             'contact_us' => WP_Tran_Routes::get_route_url('contact_us'),
             'esignature' => WP_Tran_Routes::get_route_url('esignature'),
+            'processing' => WP_Tran_Routes::get_route_url('processing'),
+            'application_error' => WP_Tran_Routes::get_route_url('application_error'),
+            'application_denied' => WP_Tran_Routes::get_route_url('application_denied'),
             'create_password' => WP_Tran_Routes::get_route_url('create_password'),
             'reset_password' => WP_Tran_Routes::get_route_url('reset_password'),
-            'validate_token' => WP_Tran_Routes::get_route_url('validate_token')
+            'validate_token' => WP_Tran_Routes::get_route_url('validate_token'),
+            'loan_details' => WP_Tran_Routes::get_route_url('loan_details')
         );
+        if ($test_mode) {
+            foreach ($page_urls as $key => $url) {
+                $page_urls[$key] = add_query_arg('test', '1', $url);
+            }
+        }
         
         wp_localize_script('wptran-frontend', 'wptran', array(
             'ajax_url' => admin_url('admin-ajax.php'),
             'nonce' => wp_create_nonce('wptran_nonce'),
+            'test_mode' => $test_mode,
+            'production_nav_routes' => WP_Tran_Layout::get_production_navigation_route_types(),
             'is_authenticated' => WP_Tran_Session::is_authenticated(),
             'contact_info' => array(
                 'phone' => get_option('wptran_contact_phone', ''),
@@ -927,7 +1056,11 @@ class WP_Tran_Frontend {
                 'loading' => __('Loading...', 'wptran'),
                 'error' => __('An error occurred.', 'wptran')
             ),
-            'page_urls' => $page_urls
+            'page_urls' => $page_urls,
+            'routes' => $page_urls, // Also provide as 'routes' for backward compatibility
+            // Document loader: pass from session so Proceed button always has applNo/document_id
+            'document_loader_appl_no' => (string) (WP_Tran_Session::get('pending_applNo') ?? ''),
+            'document_loader_document_id' => (string) (WP_Tran_Session::get('pending_document_id') ?? '')
         ));
     }
     
@@ -962,6 +1095,9 @@ class WP_Tran_Frontend {
                 <div class="wptran-form-group">
                     <label for="wptran-password"><?php _e('Password', 'wptran'); ?></label>
                     <input type="password" id="wptran-password" name="password" required>
+                    <div class="wptran-forgot-password-link">
+                        <a href="<?php echo esc_url(WP_Tran_Routes::get_route_url('reset_password')); ?>"><?php _e('Forgot password?', 'wptran'); ?></a>
+                    </div>
                 </div>
                 
                 <div class="wptran-form-group">
@@ -970,6 +1106,118 @@ class WP_Tran_Frontend {
                 
                 <div class="wptran-message"></div>
             </form>
+            
+            <div class="wptran-login-footer">
+                <p><?php _e("Don't have an account?", 'wptran'); ?> <a href="<?php echo esc_url(WP_Tran_Routes::get_route_url('create_password')); ?>"><?php _e('Create Password', 'wptran'); ?></a></p>
+            </div>
+        </div>
+        <?php
+        return ob_get_clean();
+    }
+    
+    /**
+     * Hero-style lead capture: email + loan amount, then full /apply/ with pre-filled fields.
+     *
+     * @param array<string, string>|string $atts Shortcode attributes.
+     * @return string
+     */
+    public function apply_lead_shortcode($atts) {
+        static $form_index = 0;
+        $form_index++;
+
+        $atts = shortcode_atts(
+            array(
+                'class' => '',
+                'default_amount' => '1500',
+                'button_text' => '',
+                'signin_url' => '',
+            ),
+            $atts,
+            'wptran_apply_lead'
+        );
+
+        $default_amount = absint($atts['default_amount']);
+        $default_amount = max(500, min(5000, $default_amount));
+
+        $apply_url = WP_Tran_Routes::get_route_url('apply');
+        if (WP_Tran_Layout::is_test_mode()) {
+            $apply_url = add_query_arg('test', '1', $apply_url);
+        }
+        $apply_url = apply_filters('wptran_apply_lead_action_url', $apply_url, $atts);
+
+        if ($atts['signin_url'] !== '') {
+            $signin_url = esc_url_raw($atts['signin_url']);
+        } else {
+            $signin_url = WP_Tran_Routes::get_route_url('dashboard');
+            if (WP_Tran_Layout::is_test_mode()) {
+                $signin_url = add_query_arg('test', '1', $signin_url);
+            }
+        }
+        $signin_url = apply_filters('wptran_apply_lead_signin_url', $signin_url, $atts);
+
+        $button_label = $atts['button_text'] !== ''
+            ? $atts['button_text']
+            : __('Start my application', 'wptran');
+
+        $wrap_classes = array('wptran-apply-lead');
+        $extra = trim($atts['class']);
+        if ($extra !== '') {
+            foreach (preg_split('/\s+/', $extra) as $cls) {
+                if ($cls === '') {
+                    continue;
+                }
+                $wrap_classes[] = sanitize_html_class($cls);
+            }
+        }
+        $wrap_class_attr = implode(' ', array_unique($wrap_classes));
+
+        $id_email = 'wptran-apply-lead-email-' . $form_index;
+        $id_amount = 'wptran-apply-lead-amount-' . $form_index;
+
+        ob_start();
+        ?>
+        <div class="<?php echo esc_attr($wrap_class_attr); ?>">
+            <form class="wptran-apply-lead-form" method="get" action="<?php echo esc_url($apply_url); ?>">
+                <div class="wptran-apply-lead-fields">
+                    <div class="wptran-apply-lead-field">
+                        <label for="<?php echo esc_attr($id_email); ?>"><?php esc_html_e('Email address', 'wptran'); ?></label>
+                        <input
+                            type="email"
+                            name="wptran_email"
+                            id="<?php echo esc_attr($id_email); ?>"
+                            required
+                            autocomplete="email"
+                            maxlength="320"
+                            placeholder="<?php esc_attr_e('your@email.com', 'wptran'); ?>"
+                        />
+                    </div>
+                    <div class="wptran-apply-lead-field">
+                        <label for="<?php echo esc_attr($id_amount); ?>"><?php esc_html_e('Loan amount', 'wptran'); ?></label>
+                        <div class="wptran-apply-lead-input-wrap">
+                            <span class="wptran-apply-lead-prefix" aria-hidden="true">$</span>
+                            <input
+                                type="number"
+                                class="wptran-apply-lead-input--prefixed"
+                                name="wptran_amount"
+                                id="<?php echo esc_attr($id_amount); ?>"
+                                required
+                                min="500"
+                                max="5000"
+                                step="100"
+                                value="<?php echo esc_attr((string) $default_amount); ?>"
+                            />
+                        </div>
+                        <p class="wptran-apply-lead-hint"><?php esc_html_e('Amount between $500 and $5,000', 'wptran'); ?></p>
+                    </div>
+                </div>
+                <button type="submit" class="wptran-apply-lead-submit">
+                    <?php echo esc_html($button_label); ?>
+                    <span aria-hidden="true">→</span>
+                </button>
+            </form>
+            <a class="wptran-apply-lead-signin" href="<?php echo esc_url($signin_url); ?>">
+                <?php esc_html_e('Already have an account? Sign in.', 'wptran'); ?>
+            </a>
         </div>
         <?php
         return ob_get_clean();
@@ -1147,14 +1395,14 @@ class WP_Tran_Frontend {
         }
         
         $atts = shortcode_atts(array(
-            'appl_no' => '',
+            'applNo' => '',
             'pdf_only' => 'false',
             'show_title' => 'false'
         ), $atts);
         
         ob_start();
         ?>
-        <div class="wptran-documents" data-appl-no="<?php echo esc_attr($atts['appl_no']); ?>" data-pdf-only="<?php echo esc_attr($atts['pdf_only']); ?>">
+        <div class="wptran-documents" data-applNo="<?php echo esc_attr($atts['applNo']); ?>" data-pdf-only="<?php echo esc_attr($atts['pdf_only']); ?>">
             <?php if ($atts['show_title'] === 'true') : ?>
                 <h3><?php _e('Documents & Statements', 'wptran'); ?></h3>
             <?php endif; ?>
@@ -1329,65 +1577,20 @@ class WP_Tran_Frontend {
             'position' => $default_position, // 'top' or 'left'
             'show_logout' => $default_show_logout
         ), $atts);
-        
-        // Get all dashboard pages
-        $dashboard_pages = array(
-            'account_summary' => array(
-                'page_id' => get_option('wptran_account_summary_page_id'),
-                'label' => __('My Account', 'wptran')
-            ),
-            'account_history' => array(
-                'page_id' => get_option('wptran_account_history_page_id'),
-                'label' => __('Account History', 'wptran')
-            ),
-            'payment' => array(
-                'page_id' => get_option('wptran_payment_page_id'),
-                'label' => __('Make Payment', 'wptran')
-            ),
-            'post_transaction' => array(
-                'page_id' => get_option('wptran_post_transaction_page_id'),
-                'label' => __('Request Draw', 'wptran')
-            ),
-            'applications' => array(
-                'page_id' => get_option('wptran_applications_page_id'),
-                'label' => __('My Applications', 'wptran')
-            ),
-            'documents' => array(
-                'page_id' => get_option('wptran_documents_page_id'),
-                'label' => __('Documents', 'wptran')
-            ),
-            'update_profile' => array(
-                'page_id' => get_option('wptran_update_profile_page_id'),
-                'label' => __('My Profile', 'wptran')
-            ),
-            'save_note' => array(
-                'page_id' => get_option('wptran_save_note_page_id'),
-                'label' => __('Notes', 'wptran')
-            ),
-            'contact_us' => array(
-                'page_id' => get_option('wptran_contact_us_page_id'),
-                'label' => __('Contact Support', 'wptran')
-            )
-        );
-        
-        // Filter out pages that don't exist
-        $dashboard_pages = array_filter($dashboard_pages, function($page) {
-            return !empty($page['page_id']);
-        });
-        
-        $current_page_id = get_queried_object_id();
+
+        $dashboard_pages = WP_Tran_Layout::get_navigation_pages();
+        $current_page_type = WP_Tran_Layout::get_current_page_type();
         $position = $atts['position']; // 'top' or 'left'
         
         ob_start();
         ?>
         <nav class="wptran-navigation wptran-navigation-<?php echo esc_attr($position); ?>">
             <ul class="wptran-nav-menu">
-                <?php foreach ($dashboard_pages as $key => $page) : 
-                    $page_url = get_permalink($page['page_id']);
-                    $is_active = ($current_page_id == $page['page_id']);
+                <?php foreach ($dashboard_pages as $route_type => $page) :
+                    $is_active = ($current_page_type === $route_type);
                 ?>
-                    <li class="wptran-nav-item <?php echo $is_active ? 'wptran-active' : ''; ?>">
-                        <a href="<?php echo esc_url($page_url); ?>" class="wptran-nav-link">
+                    <li class="wptran-nav-item <?php echo $is_active ? 'wptran-active' : ''; ?>" data-route-type="<?php echo esc_attr($route_type); ?>" data-production="<?php echo !empty($page['production']) ? '1' : '0'; ?>">
+                        <a href="<?php echo esc_url($page['url']); ?>" class="wptran-nav-link">
                             <?php echo esc_html($page['label']); ?>
                         </a>
                     </li>

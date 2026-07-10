@@ -3,7 +3,7 @@
  * Plugin Name: Transite
  * Plugin URI: https://jasonrenai.com
  * Description: Bring the entire Tran LMS customer experience to Wordpress.
- * Version: 1.0.0
+ * Version: 1.0.1
  * Author: Jason Renai
  * Author URI: https://jasonrenai.com
  * License: GPL v2 or later
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Define plugin constants
-define('WPTRAN_VERSION', '1.0.0');
+define('WPTRAN_VERSION', '1.0.1');
 define('WPTRAN_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('WPTRAN_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('WPTRAN_PLUGIN_FILE', __FILE__);
@@ -27,6 +27,7 @@ define('WPTRAN_API_BASE_URL', 'https://qa-platform-api.tdcapp.com');
 // Include required files
 require_once WPTRAN_PLUGIN_DIR . 'includes/class-wptran-database.php';
 require_once WPTRAN_PLUGIN_DIR . 'includes/class-wptran-api-client.php';
+require_once WPTRAN_PLUGIN_DIR . 'includes/class-wptran-theme-colors.php';
 require_once WPTRAN_PLUGIN_DIR . 'includes/class-wptran-session.php';
 require_once WPTRAN_PLUGIN_DIR . 'includes/class-wptran-routes.php';
 require_once WPTRAN_PLUGIN_DIR . 'includes/class-wptran-auth.php';
@@ -34,6 +35,11 @@ require_once WPTRAN_PLUGIN_DIR . 'includes/class-wptran-admin.php';
 require_once WPTRAN_PLUGIN_DIR . 'includes/class-wptran-frontend.php';
 require_once WPTRAN_PLUGIN_DIR . 'includes/class-wptran-frontend-layout.php';
 require_once WPTRAN_PLUGIN_DIR . 'includes/class-wptran-ajax.php';
+require_once WPTRAN_PLUGIN_DIR . 'includes/class-wptran-express-application-mapper.php';
+require_once WPTRAN_PLUGIN_DIR . 'includes/class-wptran-express-application-service.php';
+require_once WPTRAN_PLUGIN_DIR . 'includes/class-wptran-process-application-mapper.php';
+require_once WPTRAN_PLUGIN_DIR . 'includes/class-wptran-application-service.php';
+require_once WPTRAN_PLUGIN_DIR . 'includes/class-wptran-apply.php';
 require_once WPTRAN_PLUGIN_DIR . 'includes/class-wptran-gravity-forms.php';
 
 /**
@@ -88,6 +94,12 @@ class WP_Tran {
         }
         
         // Mark that rewrite rules should be flushed on next load
+        if (get_option('wptran_use_legacy_gravity_apply', null) === null) {
+            add_option('wptran_use_legacy_gravity_apply', '0');
+        }
+        if (get_option('wptran_use_process_application', null) === null) {
+            add_option('wptran_use_process_application', '1');
+        }
         update_option('wptran_flush_rules_on_load', true);
     }
     
@@ -119,11 +131,8 @@ class WP_Tran {
         
         new WP_Tran_Frontend();
         new WP_Tran_Ajax();
-        
-        // Initialize Gravity Forms integration (if Gravity Forms is active)
-        if (class_exists('GFAPI')) {
-            new WP_Tran_Gravity_Forms();
-        }
+        new WP_Tran_Apply();
+        new WP_Tran_Gravity_Forms();
     }
 }
 

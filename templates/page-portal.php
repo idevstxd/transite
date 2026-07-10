@@ -28,8 +28,12 @@ if ($route_config['requires_auth'] && !$is_authenticated) {
     exit;
 }
 
-// Get navigation position (default to 'left' - can be changed in code if needed)
-$nav_position = get_option('wptran_navigation_position', 'left');
+// Get navigation position (default to 'left') - compare case-insensitively
+$nav_position_raw = get_option('wptran_navigation_position', 'left');
+$nav_position = is_string($nav_position_raw) ? strtolower(trim($nav_position_raw)) : 'left';
+if ($nav_position !== 'left' && $nav_position !== 'top') {
+    $nav_position = 'left';
+}
 $auto_nav = get_option('wptran_auto_navigation', '1') === '1';
 
 // Get page content - render directly without layout wrapper (we handle layout in template)
@@ -38,6 +42,11 @@ $page_content = WP_Tran_Layout::render_content($route_type);
 // Get page title
 $page_title = $route_config['title'];
 
+// Show nav whenever user is authenticated and auto-nav is on (don't hide nav due to bad option value)
+$show_nav = $auto_nav && $is_authenticated;
+$use_left_nav = $show_nav && $nav_position === 'left';
+$use_top_nav = $show_nav && $nav_position === 'top';
+
 // Get theme header
 get_header();
 ?>
@@ -45,7 +54,7 @@ get_header();
 <div id="primary" class="content-area wptran-portal-template">
     <main id="main" class="site-main">
         
-        <?php if ($auto_nav && $is_authenticated && $nav_position === 'left') : ?>
+        <?php if ($use_left_nav) : ?>
             <!-- Left Navigation Layout -->
             <div class="wptran-page-wrapper">
                 <?php echo WP_Tran_Layout::render_navigation(); ?>
@@ -54,12 +63,21 @@ get_header();
                     <?php echo $page_content; ?>
                 </div>
             </div>
-        <?php elseif ($auto_nav && $is_authenticated && $nav_position === 'top') : ?>
+        <?php elseif ($use_top_nav) : ?>
             <!-- Top Navigation Layout -->
             <?php echo WP_Tran_Layout::render_navigation(); ?>
             <div class="wptran-page-content entry-content">
                 <h1 class="wptran-page-title"><?php echo esc_html($page_title); ?></h1>
                 <?php echo $page_content; ?>
+            </div>
+        <?php elseif ($show_nav) : ?>
+            <!-- Fallback: show nav (left) if option was invalid -->
+            <div class="wptran-page-wrapper">
+                <?php echo WP_Tran_Layout::render_navigation(); ?>
+                <div class="wptran-page-content entry-content">
+                    <h1 class="wptran-page-title"><?php echo esc_html($page_title); ?></h1>
+                    <?php echo $page_content; ?>
+                </div>
             </div>
         <?php else : ?>
             <!-- No Navigation (login page or auto-nav disabled) -->

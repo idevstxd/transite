@@ -59,12 +59,15 @@ class WP_Tran_Admin {
         // API Settings
         register_setting('wptran_settings', 'wptran_api_base_url');
         register_setting('wptran_settings', 'wptran_default_merchant_id');
+        register_setting('wptran_settings', 'wptran_process_application_mkt_codes');
+        register_setting('wptran_settings', 'wptran_process_application_pd_loan_rcvd_from');
         register_setting('wptran_settings', 'wptran_initial_auth_token');
         
         // Portal Settings
         register_setting('wptran_settings', 'wptran_navigation_show_logout');
         register_setting('wptran_settings', 'wptran_auto_navigation');
         register_setting('wptran_settings', 'wptran_portal_max_width');
+        register_setting('wptran_settings', 'wptran_test_mode');
         
         // Contact Information
         register_setting('wptran_settings', 'wptran_contact_phone');
@@ -120,20 +123,31 @@ class WP_Tran_Admin {
         
         // Handle form submission
         if (isset($_POST['wptran_save_settings']) && check_admin_referer('wptran_save_settings')) {
-            // API Settings
-            update_option('wptran_api_base_url', sanitize_text_field($_POST['wptran_api_base_url']));
-            update_option('wptran_default_merchant_id', sanitize_text_field($_POST['wptran_default_merchant_id']));
-            
+            // API Settings (only update when API tab was submitted - fields not present on other tabs)
+            if (isset($_POST['wptran_api_base_url'])) {
+                update_option('wptran_api_base_url', sanitize_text_field($_POST['wptran_api_base_url']));
+            }
+            if (isset($_POST['wptran_default_merchant_id'])) {
+                update_option('wptran_default_merchant_id', sanitize_text_field($_POST['wptran_default_merchant_id']));
+            }
             if (isset($_POST['wptran_initial_auth_token'])) {
                 update_option('wptran_initial_auth_token', sanitize_text_field($_POST['wptran_initial_auth_token']));
             }
+            if (isset($_POST['wptran_process_application_mkt_codes'])) {
+                update_option('wptran_process_application_mkt_codes', sanitize_text_field($_POST['wptran_process_application_mkt_codes']));
+            }
+            if (isset($_POST['wptran_process_application_pd_loan_rcvd_from'])) {
+                update_option('wptran_process_application_pd_loan_rcvd_from', sanitize_text_field($_POST['wptran_process_application_pd_loan_rcvd_from']));
+            }
             
-            // Portal Settings
-            update_option('wptran_navigation_show_logout', isset($_POST['wptran_navigation_show_logout']) ? '1' : '0');
-            update_option('wptran_auto_navigation', isset($_POST['wptran_auto_navigation']) ? '1' : '0');
-            
-            if (isset($_POST['wptran_portal_max_width'])) {
-                update_option('wptran_portal_max_width', sanitize_text_field($_POST['wptran_portal_max_width']));
+            // Portal Settings (only update when Portal tab was submitted)
+            if (isset($_POST['wptran_portal_settings']) || isset($_POST['wptran_portal_max_width'])) {
+                update_option('wptran_navigation_show_logout', isset($_POST['wptran_navigation_show_logout']) ? '1' : '0');
+                update_option('wptran_auto_navigation', isset($_POST['wptran_auto_navigation']) ? '1' : '0');
+                if (isset($_POST['wptran_portal_max_width'])) {
+                    update_option('wptran_portal_max_width', sanitize_text_field($_POST['wptran_portal_max_width']));
+                }
+                update_option('wptran_test_mode', isset($_POST['wptran_test_mode']) ? '1' : '0');
             }
             
             // Contact Information
@@ -150,6 +164,7 @@ class WP_Tran_Admin {
             // Application Form
             if (isset($_POST['wptran_application_form_id'])) {
                 update_option('wptran_application_form_id', intval($_POST['wptran_application_form_id']));
+                update_option('wptran_use_legacy_gravity_apply', isset($_POST['wptran_use_legacy_gravity_apply']) ? '1' : '0');
             }
             
             echo '<div class="notice notice-success"><p>' . __('Settings saved.', 'wptran') . '</p></div>';
@@ -221,9 +236,34 @@ class WP_Tran_Admin {
                                 <p class="description"><?php _e('Bearer token required for CreateMerchantToken endpoint. This is the token you use in Postman for the CreateMerchantToken request. If left empty, the plugin will try to use an existing merchant token.', 'wptran'); ?></p>
                             </td>
                         </tr>
+
+                        <tr>
+                            <th scope="row">
+                                <label for="wptran_process_application_mkt_codes"><?php _e('ProcessApplication mktCodes', 'wptran'); ?></label>
+                            </th>
+                            <td>
+                                <input type="text" id="wptran_process_application_mkt_codes" name="wptran_process_application_mkt_codes"
+                                       value="<?php echo esc_attr(get_option('wptran_process_application_mkt_codes', '')); ?>"
+                                       class="regular-text">
+                                <p class="description"><?php _e('Marketing/channel code sent in transactionInfo.mktCodes and application.mktCodes. Legacy underwriting store/user/password are configured on the API server per merchant — not in WordPress.', 'wptran'); ?></p>
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <th scope="row">
+                                <label for="wptran_process_application_pd_loan_rcvd_from"><?php _e('ProcessApplication pdLoanRcvdFrom', 'wptran'); ?></label>
+                            </th>
+                            <td>
+                                <input type="text" id="wptran_process_application_pd_loan_rcvd_from" name="wptran_process_application_pd_loan_rcvd_from"
+                                       value="<?php echo esc_attr(get_option('wptran_process_application_pd_loan_rcvd_from', '')); ?>"
+                                       class="regular-text">
+                                <p class="description"><?php _e('Optional lead source code (application.pdLoanRcvdFrom). Legacy integrations often used values like MYL1_0001.', 'wptran'); ?></p>
+                            </td>
+                        </tr>
                     </table>
                 
                 <?php elseif ($current_tab === 'portal') : ?>
+                    <input type="hidden" name="wptran_portal_settings" value="1">
                     <h2><?php _e('Portal Settings', 'wptran'); ?></h2>
                     
                     <h3><?php _e('Portal Routes', 'wptran'); ?></h3>
@@ -243,7 +283,6 @@ class WP_Tran_Admin {
                                 'applications' => __('My Applications', 'wptran'),
                                 'documents' => __('Documents', 'wptran'),
                                 'update_profile' => __('My Profile', 'wptran'),
-                                'save_note' => __('Notes', 'wptran'),
                                 'contact_us' => __('Contact Support', 'wptran'),
                                 'esignature' => __('E-Signature', 'wptran')
                             );
@@ -307,6 +346,19 @@ class WP_Tran_Admin {
                                 </p>
                             </td>
                         </tr>
+                        <tr>
+                            <th scope="row">
+                                <label for="wptran_test_mode"><?php _e('Test Mode', 'wptran'); ?></label>
+                            </th>
+                            <td>
+                                <input type="checkbox" id="wptran_test_mode" name="wptran_test_mode" value="1" 
+                                       <?php checked(get_option('wptran_test_mode', '0'), '1'); ?>>
+                                <label for="wptran_test_mode"><?php _e('Load portal pages in test mode', 'wptran'); ?></label>
+                                <p class="description">
+                                    <?php _e('<strong>ON:</strong> left nav shows every portal route (Request Draw, Contact Support, E-Signature, etc.) and links include <code>?test=1</code>. <strong>OFF:</strong> left nav shows only Dashboard, Account, Payments, Applications, Documents, Profile, and Logout — save on the Portal tab, then hard-refresh the portal page.', 'wptran'); ?>
+                                </p>
+                            </td>
+                        </tr>
                     </table>
                 
                 <?php elseif ($current_tab === 'contact') : ?>
@@ -351,9 +403,34 @@ class WP_Tran_Admin {
                 <?php elseif ($current_tab === 'application') : ?>
                     <h2><?php _e('Application Form', 'wptran'); ?></h2>
                     <p class="description">
-                        <?php _e('Configure the Gravity Forms form ID that will be used for application submissions.', 'wptran'); ?>
+                        <?php _e('New applications use the public loan application at', 'wptran'); ?>
+                        <a href="<?php echo esc_url(WP_Tran_Routes::get_route_url('apply')); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html(WP_Tran_Routes::get_route_url('apply')); ?></a>.
+                    </p>
+                    <h3><?php _e('Hero / lead capture shortcode', 'wptran'); ?></h3>
+                    <p class="description">
+                        <?php _e('Place a compact email + loan amount form on any page (for example the home page hero). Submitting sends visitors to the full application with those fields pre-filled.', 'wptran'); ?>
+                    </p>
+                    <p>
+                        <label><strong><?php _e('Shortcode', 'wptran'); ?></strong></label><br>
+                        <code style="font-size: 14px; padding: 6px 10px; background: #f0f0f1; display: inline-block; margin-top: 6px;">[wptran_apply_lead]</code>
+                    </p>
+                    <p class="description">
+                        <?php _e('Optional attributes:', 'wptran'); ?>
+                        <code>class</code> (extra CSS class on the wrapper),
+                        <code>default_amount</code> (e.g. 1500),
+                        <code>button_text</code>,
+                        <code>signin_url</code> (override sign-in link; defaults to the customer portal login).
                     </p>
                     <table class="form-table">
+                        <tr>
+                            <th scope="row"><?php _e('Legacy Gravity Forms', 'wptran'); ?></th>
+                            <td>
+                                <label>
+                                    <input type="checkbox" name="wptran_use_legacy_gravity_apply" value="1" <?php checked(get_option('wptran_use_legacy_gravity_apply', '0'), '1'); ?> />
+                                    <?php _e('Enable Gravity Forms integration for the apply + processing flow (off by default).', 'wptran'); ?>
+                                </label>
+                            </td>
+                        </tr>
                         <tr>
                             <th scope="row">
                                 <label for="wptran_application_form_id"><?php _e('Gravity Forms Form ID', 'wptran'); ?></label>
@@ -363,7 +440,7 @@ class WP_Tran_Admin {
                                        value="<?php echo esc_attr(get_option('wptran_application_form_id', '4')); ?>" 
                                        class="small-text" min="1" step="1">
                                 <p class="description">
-                                    <?php _e('The ID of the Gravity Forms form to use for application submissions. Default is 4.', 'wptran'); ?>
+                                    <?php _e('Used only when legacy Gravity Forms integration is enabled.', 'wptran'); ?>
                                 </p>
                             </td>
                         </tr>
